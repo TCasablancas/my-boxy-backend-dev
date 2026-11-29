@@ -4,6 +4,7 @@ import com.myboxydev.dev.dto.ShippingOptionDTO;
 import com.myboxydev.dev.dto.ShippingQuoteItemDTO;
 import com.myboxydev.dev.exception.ResourceNotFoundException;
 import com.myboxydev.dev.model.ProductModel;
+import com.myboxydev.dev.model.StoreModel;
 import com.myboxydev.dev.repository.ProductRepository;
 import com.myboxydev.dev.service.MelhorEnvioClient;
 import com.myboxydev.dev.service.MelhorEnvioService;
@@ -24,6 +25,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -119,6 +121,52 @@ class MelhorEnvioServiceTests {
     assertThatThrownBy(() -> service.calculateShippingCost(id, 1, "11010000"))
             .isInstanceOfSatisfying(ResponseStatusException.class,
                     error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE));
+  }
+
+  private static ProductModel productFrom(String storeCep, String price) {
+    StoreModel store = new StoreModel();
+    store.setOriginPostalCode(storeCep);
+    ProductModel product = product(UUID.randomUUID(), price, 200, "8x8cm");
+    product.setStore(store);
+    return product;
+  }
+
+  private static ShippingOptionDTO option(String id, String price, int days) {
+    return new ShippingOptionDTO(id, "S" + id, "Correios", new BigDecimal(price), days, null);
+  }
+
+  @Test
+  void storeWithPostalCodeShipsFromIt() {
+    ProductModel product = productFrom("11035-071", "50.00");
+    when(productRepository.findAllById(any())).thenReturn(List.of(product));
+    when(client.calculate(anyString(), anyString(), anyList())).thenReturn(List.of(option("1", "20.00", 5)));
+
+    service.quote(List.of(new ShippingQuoteItemDTO(product.getId(), 1)), "01310100");
+
+    verify(client).calculate(eq("11035071"), eq("01310100"), anyList());
+  }
+
+  @Test
+  void storesFromDifferentOriginsAreQuotedApartAndSummedByService() {
+    ProductModel santos = productFrom("11035071", "50.00");
+    ProductModel noCep = productFrom(null, "30.00");
+    when(productRepository.findAllById(any())).thenReturn(List.of(santos, noCep));
+    when(client.calculate(eq("11035071"), anyString(), anyList())).thenReturn(List.of(
+            option("1", "20.00", 5), option("2", "35.00", 2), option("3", "18.00", 4)));
+    when(client.calculate(eq("01001000"), anyString(), anyList())).thenReturn(List.of(
+            option("1", "15.00", 7), option("2", "30.00", 3)));
+
+    List<ShippingOptionDTO> result = service.quote(List.of(
+            new ShippingQuoteItemDTO(santos.getId(), 1),
+            new ShippingQuoteItemDTO(noCep.getId(), 2)), "01310100");
+
+    verify(client, times(2)).calculate(anyString(), eq("01310100"), anyList());
+    // Serviço 3 só atende uma das origens: sai
+    assertThat(result).extracting(ShippingOptionDTO::id).containsExactly("1", "2");
+    assertThat(result.get(0).price()).isEqualByComparingTo("35.00");
+    assertThat(result.get(0).deliveryDays()).isEqualTo(7);
+    assertThat(result.get(1).price()).isEqualByComparingTo("65.00");
+    assertThat(result.get(1).deliveryDays()).isEqualTo(3);
   }
 
   private static void assertBadRequest(Runnable call) {

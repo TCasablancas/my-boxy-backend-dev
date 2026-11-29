@@ -25,6 +25,10 @@ public class StoreModel {
     @Column(nullable = false)
     private BigDecimal rating;
 
+    /** CEP de onde a loja despacha (8 dígitos). Nulo: usa o CEP padrão do Melhor Envio. */
+    @Column(name = "origin_postal_code", length = 8)
+    private String originPostalCode;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "store_categories",
@@ -45,6 +49,8 @@ public class StoreModel {
     public void setImage(String image) { this.image = image; }
     public BigDecimal getRating() { return rating; }
     public void setRating(BigDecimal rating) { this.rating = rating; }
+    public String getOriginPostalCode() { return originPostalCode; }
+    public void setOriginPostalCode(String originPostalCode) { this.originPostalCode = originPostalCode; }
     public Set<CategoryModel> getCategories() { return categories; }
     public void setCategories(Set<CategoryModel> categories) { this.categories = categories; }
 }

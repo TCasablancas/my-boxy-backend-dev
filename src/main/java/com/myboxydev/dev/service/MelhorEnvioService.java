@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,8 +26,9 @@ import java.util.stream.Collectors;
  * Frete pelo Melhor Envio. Converte produtos do catálogo em pacotes (peso e medidas reais)
  * e cota tudo numa chamada só, com a quantidade de cada item.
  *
- * <p>Origem: as lojas ainda não têm CEP cadastrado, então todo envio sai de
- * {@code MELHOR_ENVIO_ORIGIN_POSTAL_CODE}.
+ * <p>Origem: cada loja despacha do próprio CEP ({@code stores.origin_postal_code}); loja sem
+ * CEP usa {@code MELHOR_ENVIO_ORIGIN_POSTAL_CODE}. Pedido com lojas de CEPs diferentes vira uma
+ * cotação por origem, e as opções são somadas por serviço (ver {@link #combine}).
  */
 @Service
 public class MelhorEnvioService {
@@ -66,10 +69,53 @@ public class MelhorEnvioService {
     if (products.size() != quantities.size()) {
       throw new ResourceNotFoundException("Produto não encontrado");
     }
-    List<MelhorEnvioClient.Product> packages = quantities.entrySet().stream()
-            .map(entry -> toPackage(products.get(entry.getKey()), entry.getValue()))
+    String origin = normalizePostalCode(defaultOriginPostalCode);
+    // Agrupa por CEP de origem, mantendo a ordem dos itens
+    Map<String, List<MelhorEnvioClient.Product>> byOrigin = new LinkedHashMap<>();
+    quantities.forEach((id, quantity) -> {
+      ProductModel product = products.get(id);
+      byOrigin.computeIfAbsent(originOf(product, origin), key -> new ArrayList<>())
+              .add(toPackage(product, quantity));
+    });
+    List<List<ShippingOptionDTO>> quotes = byOrigin.entrySet().stream()
+            .map(entry -> client.calculate(entry.getKey(), destination, entry.getValue()))
             .toList();
-    return client.calculate(normalizePostalCode(defaultOriginPostalCode), destination, packages);
+    return quotes.size() == 1 ? quotes.getFirst() : combine(quotes);
+  }
+
+  /**
+   * Junta cotações de origens diferentes (uma por loja): só fica o serviço que atende TODAS
+   * as origens; preço = soma, prazo = o maior. Ordenado do mais barato.
+   */
+  static List<ShippingOptionDTO> combine(List<List<ShippingOptionDTO>> quotes) {
+    Map<String, ShippingOptionDTO> merged = new LinkedHashMap<>();
+    quotes.getFirst().forEach(option -> merged.put(option.id(), option));
+    for (List<ShippingOptionDTO> quote : quotes.subList(1, quotes.size())) {
+      Map<String, ShippingOptionDTO> byId = quote.stream()
+              .collect(Collectors.toMap(ShippingOptionDTO::id, Function.identity(), (a, b) -> a));
+      merged.keySet().retainAll(byId.keySet());
+      merged.replaceAll((id, option) -> {
+        ShippingOptionDTO other = byId.get(id);
+        return new ShippingOptionDTO(id, option.name(), option.company(),
+                option.price().add(other.price()),
+                Math.max(days(option), days(other)),
+                null);
+      });
+    }
+    return merged.values().stream()
+            .sorted(Comparator.comparing(ShippingOptionDTO::price))
+            .toList();
+  }
+
+  private static int days(ShippingOptionDTO option) {
+    return option.deliveryDays() == null ? 0 : option.deliveryDays();
+  }
+
+  /** CEP da loja do produto, ou o padrão se a loja não tiver (ou tiver um CEP inválido). */
+  private static String originOf(ProductModel product, String fallback) {
+    String postalCode = product.getStore() == null ? null : product.getStore().getOriginPostalCode();
+    String digits = postalCode == null ? "" : postalCode.replaceAll("\\D", "");
+    return digits.matches("\\d{8}") ? digits : fallback;
   }
 
   /** Frete mais barato do pedido (checkout de convidado). */
