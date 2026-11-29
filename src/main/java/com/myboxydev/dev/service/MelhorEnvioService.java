@@ -1,86 +1,81 @@
 package com.myboxydev.dev.service;
 
 import com.myboxydev.dev.dto.ShippingOptionDTO;
+import com.myboxydev.dev.dto.ShippingQuoteItemDTO;
 import com.myboxydev.dev.exception.ResourceNotFoundException;
 import com.myboxydev.dev.model.ProductModel;
 import com.myboxydev.dev.repository.ProductRepository;
+import com.myboxydev.dev.service.shipping.ShippingPackage;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.*;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.client.RestTemplate;
-import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
+/**
+ * Frete pelo Melhor Envio. Converte produtos do catálogo em pacotes (peso e medidas reais)
+ * e cota tudo numa chamada só, com a quantidade de cada item.
+ *
+ * <p>Origem: as lojas ainda não têm CEP cadastrado, então todo envio sai de
+ * {@code MELHOR_ENVIO_ORIGIN_POSTAL_CODE}.
+ */
 @Service
 public class MelhorEnvioService {
 
-  @Value("${app.integrations.melhor-envio.api-url}")
-  private String melhorEnvioApiUrl;
-
-  @Value("${app.integrations.melhor-envio.token}")
-  private String melhorEnvioToken;
-
-  @Value("${app.integrations.melhor-envio.default-origin-postal-code}")
-  private String defaultOriginPostalCode;
+  /** Mesmo limite do carrinho. */
+  static final int MAX_QUANTITY = 99;
 
   private final ProductRepository productRepository;
-  private final RestTemplate restTemplate;
+  private final MelhorEnvioClient client;
+  private final String defaultOriginPostalCode;
 
-  public MelhorEnvioService(ProductRepository productRepository, RestTemplate restTemplate) {
+  public MelhorEnvioService(
+          ProductRepository productRepository,
+          MelhorEnvioClient client,
+          @Value("${app.integrations.melhor-envio.default-origin-postal-code}") String defaultOriginPostalCode
+  ) {
     this.productRepository = productRepository;
-    this.restTemplate = restTemplate;
+    this.client = client;
+    this.defaultOriginPostalCode = defaultOriginPostalCode;
   }
 
+  /** Opções de frete para 1 unidade do produto (tela do produto). */
   @Transactional(readOnly = true)
   public List<ShippingOptionDTO> calculateShipping(UUID productId, String destinationPostalCode) {
-    ProductModel product = productRepository.findById(productId)
-            .orElseThrow(() -> new ResourceNotFoundException("Produto não encontrado"));
-    return requestShippingOptions(
-            defaultOriginPostalCode,
-            destinationPostalCode,
-            product.getId().toString(),
-            product.getPrice(),
-            new BigDecimal("0.50")
-    );
+    return quote(List.of(new ShippingQuoteItemDTO(productId, 1)), destinationPostalCode);
   }
 
-  public BigDecimal calculateShippingCost(
-          String originPostalCode,
-          String destinationPostalCode,
-          BigDecimal weightKg
-  ) {
-    return requestShippingOptions(
-            originPostalCode,
-            destinationPostalCode,
-            "1",
-            new BigDecimal("50.00"),
-            weightKg == null ? new BigDecimal("0.50") : weightKg
-    ).stream()
-            .map(ShippingOptionDTO::price)
-            .min(BigDecimal::compareTo)
-            .orElseThrow(() -> new ResponseStatusException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "Nenhuma opção de frete disponível"
-            ));
-  }
-
+  /**
+   * Opções de frete do pedido inteiro (checkout): todos os itens, com quantidade, numa
+   * cotação só. O preço de cada opção já é o frete total do pedido.
+   */
   @Transactional(readOnly = true)
-  public BigDecimal calculateShippingCost(UUID productId, String destinationPostalCode) {
-    ProductModel product = productRepository.findById(productId)
-            .orElseThrow(() -> new ResourceNotFoundException("Produto não encontrado"));
-    return requestShippingOptions(
-            defaultOriginPostalCode,
-            destinationPostalCode,
-            product.getId().toString(),
-            product.getPrice(),
-            new BigDecimal("0.50")
-    ).stream()
+  public List<ShippingOptionDTO> quote(List<ShippingQuoteItemDTO> items, String destinationPostalCode) {
+    String destination = normalizePostalCode(destinationPostalCode);
+    Map<UUID, Integer> quantities = mergeQuantities(items);
+    Map<UUID, ProductModel> products = productRepository.findAllById(quantities.keySet()).stream()
+            .collect(Collectors.toMap(ProductModel::getId, Function.identity()));
+    if (products.size() != quantities.size()) {
+      throw new ResourceNotFoundException("Produto não encontrado");
+    }
+    List<MelhorEnvioClient.Product> packages = quantities.entrySet().stream()
+            .map(entry -> toPackage(products.get(entry.getKey()), entry.getValue()))
+            .toList();
+    return client.calculate(normalizePostalCode(defaultOriginPostalCode), destination, packages);
+  }
+
+  /** Frete mais barato do pedido (checkout de convidado). */
+  @Transactional(readOnly = true)
+  public BigDecimal calculateShippingCost(UUID productId, int quantity, String destinationPostalCode) {
+    return quote(List.of(new ShippingQuoteItemDTO(productId, quantity)), destinationPostalCode).stream()
             .map(ShippingOptionDTO::price)
             .min(BigDecimal::compareTo)
             .orElseThrow(() -> new ResponseStatusException(
@@ -89,79 +84,43 @@ public class MelhorEnvioService {
             ));
   }
 
-  private List<ShippingOptionDTO> requestShippingOptions(
-          String originPostalCode,
-          String destinationPostalCode,
-          String productId,
-          BigDecimal insuranceValue,
-          BigDecimal weightKg
-  ) {
-    if (melhorEnvioToken == null || melhorEnvioToken.isBlank()) {
-      throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-              "Integração Melhor Envio não configurada");
-    }
-    Map<String, Object> requestBody = Map.of(
-            "from", Map.of("postal_code", normalizePostalCode(originPostalCode)),
-            "to", Map.of("postal_code", normalizePostalCode(destinationPostalCode)),
-            "products", List.of(Map.of(
-                    "id", productId,
-                    "width", 15,
-                    "height", 10,
-                    "length", 20,
-                    "weight", weightKg,
-                    "insurance_value", insuranceValue,
-                    "quantity", 1
-            ))
+  private static MelhorEnvioClient.Product toPackage(ProductModel product, int quantity) {
+    ShippingPackage size = ShippingPackage.of(product);
+    return new MelhorEnvioClient.Product(
+            product.getId().toString(),
+            size.widthCm(),
+            size.heightCm(),
+            size.lengthCm(),
+            size.weightKg(),
+            product.getPrice(),
+            quantity
     );
-    HttpHeaders headers = new HttpHeaders();
-    headers.setContentType(MediaType.APPLICATION_JSON);
-    headers.setBearerAuth(melhorEnvioToken.replaceFirst("^Bearer\\s+", ""));
-    headers.set("User-Agent", "MyBoxyApp (contato@myboxy.com.br)");
-
-    HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
-    try {
-      ResponseEntity<MelhorEnvioQuote[]> response = restTemplate.exchange(
-              melhorEnvioApiUrl + "/me/shipment/calculate",
-              HttpMethod.POST,
-              entity,
-              MelhorEnvioQuote[].class
-      );
-      if (!response.getStatusCode().is2xxSuccessful() || response.getBody() == null) {
-        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Frete indisponível");
-      }
-      return List.of(response.getBody()).stream()
-              .filter(quote -> quote.error() == null && quote.price() != null)
-              .map(quote -> new ShippingOptionDTO(
-                      quote.id(),
-                      quote.name(),
-                      quote.company() == null ? "Transportadora" : quote.company().name(),
-                      quote.price(),
-                      quote.deliveryTime(),
-                      null
-              ))
-              .toList();
-    } catch (RestClientException exception) {
-      throw new ResponseStatusException(HttpStatus.BAD_GATEWAY,
-              "Não foi possível consultar frete no Melhor Envio", exception);
-    }
   }
 
-  private String normalizePostalCode(String postalCode) {
+  /** Junta o mesmo produto repetido e valida as quantidades (1 a 99). */
+  private static Map<UUID, Integer> mergeQuantities(List<ShippingQuoteItemDTO> items) {
+    if (items == null || items.isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Informe ao menos um produto");
+    }
+    Map<UUID, Integer> quantities = new LinkedHashMap<>();
+    for (ShippingQuoteItemDTO item : items) {
+      if (item.productId() == null) {
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Produto inválido");
+      }
+      int quantity = item.quantity() == null ? 1 : item.quantity();
+      quantities.merge(item.productId(), quantity, Integer::sum);
+    }
+    if (quantities.values().stream().anyMatch(q -> q < 1 || q > MAX_QUANTITY)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Quantidade deve ser de 1 a " + MAX_QUANTITY);
+    }
+    return quantities;
+  }
+
+  static String normalizePostalCode(String postalCode) {
     String normalized = postalCode == null ? "" : postalCode.replaceAll("\\D", "");
     if (!normalized.matches("\\d{8}")) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "CEP inválido");
     }
     return normalized;
   }
-
-  private record MelhorEnvioQuote(
-          String id,
-          String name,
-          Company company,
-          BigDecimal price,
-          @com.fasterxml.jackson.annotation.JsonProperty("delivery_time") Integer deliveryTime,
-          String error
-  ) {}
-
-  private record Company(String name) {}
 }

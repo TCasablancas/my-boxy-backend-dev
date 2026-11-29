@@ -39,6 +39,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
           "POST /api/auth/signup/check-cpf", 10,
           "POST /api/auth/signup/resend-confirmation", 3,
           "POST /api/shipping/calculate", 30,
+          "POST /api/shipping/quote", 30,
           "POST /api/checkout/express-guest", 10,
           "POST /api/dev/test-users", 20
   );

@@ -142,6 +142,7 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.GET, PUBLIC_GET_PATHS).permitAll()
                     .requestMatchers("/api/auth/**").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/shipping/calculate").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/shipping/quote").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/checkout/express-guest").permitAll()
                     // Ferramentas de dev: o controller só existe com DEV_TOOLS_ENABLED=true e confere o token
                     .requestMatchers(HttpMethod.POST, "/api/dev/test-users").permitAll()
