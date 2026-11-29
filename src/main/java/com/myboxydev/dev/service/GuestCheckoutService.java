@@ -62,7 +62,7 @@ public class GuestCheckoutService {
 
     // 2. Calcula frete
     BigDecimal shippingCost = melhorEnvioService.calculateShippingCost(
-            product.getId(), request.postalCode());
+            product.getId(), request.quantity(), request.postalCode());
 
     // 3. Precificação Reverso: Preço Peça + Frete + Taxas
     BigDecimal subtotal = product.getPrice().multiply(new BigDecimal(request.quantity()));
