@@ -21,4 +21,6 @@ public interface OrderRepository extends JpaRepository<OrderModel, UUID>, JpaSpe
   List<OrderModel> findByGuestEmailOrderByCreatedAtDesc(String guestEmail);
 
   List<OrderModel> findByStoreIdOrderByCreatedAtDesc(UUID storeId);
+
+  List<OrderModel> findByPaymentIdOrderByOrderNumberAsc(UUID paymentId);
 }
