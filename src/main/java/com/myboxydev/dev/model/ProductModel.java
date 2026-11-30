@@ -65,6 +65,10 @@ public class ProductModel {
     @Column(name = "preparation_days")
     private Integer preparationDays;
 
+    /** Valor da entrega própria do vendedor na região. Nulo: sem entrega própria. */
+    @Column(name = "local_delivery_price", precision = 10, scale = 2)
+    private BigDecimal localDeliveryPrice;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "store_id", nullable = false)
     private StoreModel store;
@@ -83,6 +87,8 @@ public class ProductModel {
     public String getSaleType() { return saleType; }
     public void setSaleType(String saleType) { this.saleType = saleType; }
     public Integer getPreparationDays() { return preparationDays; }
+    public BigDecimal getLocalDeliveryPrice() { return localDeliveryPrice; }
+    public void setLocalDeliveryPrice(BigDecimal localDeliveryPrice) { this.localDeliveryPrice = localDeliveryPrice; }
     public void setPreparationDays(Integer preparationDays) { this.preparationDays = preparationDays; }
 
 

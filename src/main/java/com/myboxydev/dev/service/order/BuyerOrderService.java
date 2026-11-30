@@ -57,11 +57,11 @@ public class BuyerOrderService {
     return OrderMapper.forBuyer(order, store, hold, pickupAddressResolver.forOrder(order, store));
   }
 
-  /** "Recebi meu pedido": só transportadora já enviada. Começa a contar o prazo do repasse. */
+  /** "Recebi meu pedido": transportadora ou entrega própria já enviada. Começa o prazo do repasse. */
   @Transactional
   public OrderDTO confirmReceipt(UUID userId, UUID orderId) {
     OrderModel order = find(userId, orderId);
-    if (!OrderMapper.CARRIER.equals(order.getDeliveryType())) {
+    if (!OrderMapper.buyerConfirms(order)) {
       throw new BusinessRuleException("Na entrega em mãos ou retirada, o vendedor confirma com o seu código");
     }
     if (!"SHIPPED".equals(order.getShippingStatus())) {

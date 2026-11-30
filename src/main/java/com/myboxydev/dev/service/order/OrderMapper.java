@@ -13,9 +13,20 @@ final class OrderMapper {
   private OrderMapper() {}
 
   static final String CARRIER = "SHIPPING_CARRIER";
+  static final String SELLER_DELIVERY = "SELLER_DELIVERY";
+
+  /** Em mãos ou retirada: confirmados pelo código (handshake). */
+  static boolean usesHandshake(OrderModel order) {
+    return "HANDSHAKE_LOCAL".equals(order.getDeliveryType()) || "PICKUP_LOCAL".equals(order.getDeliveryType());
+  }
+
+  /** Transportadora ou entrega própria: o comprador confirma o recebimento. */
+  static boolean buyerConfirms(OrderModel order) {
+    return CARRIER.equals(order.getDeliveryType()) || SELLER_DELIVERY.equals(order.getDeliveryType());
+  }
 
   static OrderDTO forBuyer(OrderModel order, StoreModel store, Duration hold, OrderDTO.OrderAddress pickup) {
-    boolean showCode = !CARRIER.equals(order.getDeliveryType())
+    boolean showCode = usesHandshake(order)
             && "PAID".equals(order.getStatus())
             && order.getHandshakeValidatedAt() == null;
     return build(order, store, hold, true, showCode ? order.getHandshakeCode() : null, pickup);

@@ -62,7 +62,10 @@ public class SellerOrderService {
     return OrderMapper.forSeller(order, store, hold);
   }
 
-  /** Em mãos: "saiu para entrega". Retirada: "pronto para retirada". O comprador vê o aviso no pedido. */
+  /**
+   * Em mãos: "saiu para entrega" (aguarda o código). Retirada: "pronto para retirada" (aguarda o
+   * código). Entrega própria: "saiu para entrega" (o comprador confirma o recebimento).
+   */
   @Transactional
   public OrderDTO dispatch(UUID userId, UUID orderId) {
     StoreModel store = requireStore(userId);
@@ -73,7 +76,7 @@ public class SellerOrderService {
     if (!"PREPARING".equals(order.getShippingStatus())) {
       throw new BusinessRuleException("Este pedido já saiu para entrega ou está pronto para retirada");
     }
-    order.setShippingStatus("WAITING_HANDSHAKE");
+    order.setShippingStatus(OrderMapper.usesHandshake(order) ? "WAITING_HANDSHAKE" : "SHIPPED");
     order.setShippedAt(OffsetDateTime.now());
     orderRepository.save(order);
     return OrderMapper.forSeller(order, store, hold);
@@ -87,8 +90,8 @@ public class SellerOrderService {
   public OrderDTO validateHandshake(UUID userId, UUID orderId, String code) {
     StoreModel store = requireStore(userId);
     OrderModel order = find(store, orderId);
-    if (OrderMapper.CARRIER.equals(order.getDeliveryType())) {
-      throw new BusinessRuleException("Pedido por transportadora não usa código");
+    if (!OrderMapper.usesHandshake(order)) {
+      throw new BusinessRuleException("Este pedido não usa código: o comprador confirma o recebimento");
     }
     if (!"WAITING_HANDSHAKE".equals(order.getShippingStatus())) {
       throw new BusinessRuleException("Marque o pedido como saiu para entrega / pronto para retirada antes");

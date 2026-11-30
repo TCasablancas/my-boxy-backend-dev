@@ -16,22 +16,20 @@ public record CheckoutRequestDTO(
         @NotNull(message = "Escolha o endereço de entrega")
         UUID addressId,
 
-        @Schema(description = "Id do serviço do Melhor Envio escolhido na cotação (ex.: \"1\" PAC). "
-                + "Obrigatório se alguma loja for por transportadora")
-        String shippingServiceId,
 
         @NotEmpty(message = "O carrinho está vazio")
         @Size(max = 50, message = "Até 50 produtos por pedido")
         List<@Valid CheckoutItem> items,
 
-        @Schema(description = "Forma de entrega por loja; loja ausente = transportadora")
+        @Schema(description = "Forma de entrega por loja (das opções de getCheckoutDeliveryOptions); loja ausente = opção padrão")
         List<@Valid DeliveryChoice> deliveries
 ) {
-  public enum DeliveryType { CARRIER, HAND_DELIVERY, PICKUP }
+  public enum DeliveryType { CARRIER, HAND_DELIVERY, PICKUP, SELLER_DELIVERY }
 
   public record DeliveryChoice(
           @NotNull(message = "Loja inválida") UUID storeId,
-          @NotNull(message = "Escolha a forma de entrega") DeliveryType type
+          @NotNull(message = "Escolha a forma de entrega") DeliveryType type,
+          @Schema(description = "Serviço do Melhor Envio (só CARRIER)", nullable = true) String shippingServiceId
   ) {}
 
   public record CheckoutItem(

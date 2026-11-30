@@ -50,6 +50,7 @@ class OrderDeliveryPayoutTests {
   @Autowired private BuyerOrderService buyerOrders;
   @Autowired private SellerOrderService sellerOrders;
   @Autowired private PayoutService payouts;
+  @Autowired private com.myboxydev.dev.service.seller.SellerDeliverySettingsService deliverySettings;
   @Autowired private SellerStoreService sellerStoreService;
   @Autowired private UserProfileRepository userProfileRepository;
   @Autowired private SellerProfileRepository sellerProfileRepository;
@@ -200,6 +201,38 @@ class OrderDeliveryPayoutTests {
     assertThat(done.shippingStatus()).isEqualTo("HANDSHAKE_COMPLETED");
     assertThat(done.deliveredAt()).isNotNull();
     assertThat(buyerOrders.get(buyerId, order.getId()).handshakeCode()).isNull();
+  }
+
+  @Test
+  void sellerDeliveryIsConfirmedByTheBuyer() {
+    OrderModel order = order("PAID");
+    order.setDeliveryType("SELLER_DELIVERY");
+    orderRepository.save(order);
+
+    assertThat(buyerOrders.get(buyerId, order.getId()).handshakeCode()).isNull();
+    assertThat(sellerOrders.dispatch(sellerUserId, order.getId()).shippingStatus()).isEqualTo("SHIPPED");
+    assertThatThrownBy(() -> sellerOrders.validateHandshake(sellerUserId, order.getId(), "123456"))
+            .isInstanceOf(BusinessRuleException.class);
+
+    OrderDTO received = buyerOrders.confirmReceipt(buyerId, order.getId());
+    assertThat(received.status()).isEqualTo("DELIVERED");
+  }
+
+  @Test
+  void deliverySettingsKeepStoreCityAndDeduplicateRegion() {
+    var saved = deliverySettings.update(sellerUserId, new com.myboxydev.dev.dto.SellerDeliverySettingsDTO(true, false, null,
+            List.of(new com.myboxydev.dev.dto.SellerDeliverySettingsDTO.RegionCity(" São  Vicente ", "sp"),
+                    new com.myboxydev.dev.dto.SellerDeliverySettingsDTO.RegionCity("são vicente", "SP"),
+                    new com.myboxydev.dev.dto.SellerDeliverySettingsDTO.RegionCity("Praia Grande", "SP"))));
+
+    assertThat(saved.handDelivery()).isTrue();
+    assertThat(saved.pickup()).isFalse();
+    assertThat(saved.cities()).extracting(c -> c.city() + "/" + c.state())
+            .containsExactly("Praia Grande/SP", "São Vicente/SP");
+
+    var replaced = deliverySettings.update(sellerUserId, new com.myboxydev.dev.dto.SellerDeliverySettingsDTO(false, true, null, List.of()));
+    assertThat(replaced.cities()).isEmpty();
+    assertThat(deliverySettings.get(sellerUserId).pickup()).isTrue();
   }
 
   @Test
