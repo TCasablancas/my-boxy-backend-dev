@@ -59,6 +59,32 @@ public class SellerProfileEntity {
   @Builder.Default
   private Boolean handshakeDeliveryEnabled = false;
 
+  @Column(name = "carrier_shipping_enabled", nullable = false)
+  @Builder.Default
+  private Boolean carrierShippingEnabled = true;
+
+  /** {@code SOLE_OWNER} ou {@code PARTNER}. */
+  @Column(name = "ownership_type", length = 20)
+  private String ownershipType;
+
+  /** Origem dos produtos: {@code SELF_MADE}, {@code PARTNER_PRODUCTION}, {@code PARTNER_RESALE}, {@code CRAFT_SUPPLIES}. */
+  @Column(name = "curation_type", length = 30)
+  private String curationType;
+
+  @Column(name = "return_period_days", nullable = false)
+  @Builder.Default
+  private Integer returnPeriodDays = 7;
+
+  @Column(name = "care_instructions", columnDefinition = "TEXT")
+  private String careInstructions;
+
+  @Column(name = "curation_terms_accepted_at")
+  private OffsetDateTime curationTermsAcceptedAt;
+
+  /** Posição entre os 100 fundadores; nulo depois do 100º. */
+  @Column(name = "founder_number", unique = true)
+  private Integer founderNumber;
+
   @CreationTimestamp
   @Column(name = "created_at", nullable = false, updatable = false)
   private OffsetDateTime createdAt;

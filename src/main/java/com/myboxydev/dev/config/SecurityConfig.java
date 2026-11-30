@@ -129,6 +129,9 @@ public class SecurityConfig {
           // Perguntas do produto: ler é público, perguntar exige token (/api/v1/me/**)
           "/api/v1/products/*/questions",
           "/api/user_profiles/users/check-alias",
+          // Páginas de volta do onboarding da Stripe (abertas no navegador, sem token)
+          "/stripe/connect/return",
+          "/stripe/connect/refresh",
   };
 
   @Bean
@@ -143,6 +146,8 @@ public class SecurityConfig {
                     .requestMatchers("/api/auth/**").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/shipping/calculate").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/shipping/quote").permitAll()
+                    // Webhook da Stripe: autenticado pela assinatura (Stripe-Signature), não por JWT
+                    .requestMatchers(HttpMethod.POST, "/api/stripe/webhooks/connect").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/checkout/express-guest").permitAll()
                     // Ferramentas de dev: o controller só existe com DEV_TOOLS_ENABLED=true e confere o token
                     .requestMatchers(HttpMethod.POST, "/api/dev/test-users").permitAll()
