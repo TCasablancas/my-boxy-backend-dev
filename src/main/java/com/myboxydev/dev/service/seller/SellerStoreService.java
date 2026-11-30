@@ -146,7 +146,7 @@ public class SellerStoreService {
   }
 
   /** A lista já vem com o principal primeiro e depois o mais recente. */
-  static Optional<UserAddressEntity> originAddress(List<UserAddressEntity> addresses) {
+  public static Optional<UserAddressEntity> originAddress(List<UserAddressEntity> addresses) {
     return addresses.stream()
             .filter(a -> a.getAddressType() == AddressType.SELLER_ORIGIN || a.getAddressType() == AddressType.BOTH)
             .findFirst()

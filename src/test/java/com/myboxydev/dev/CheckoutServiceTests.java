@@ -195,12 +195,73 @@ class CheckoutServiceTests {
     assertThat(productRepository.findById(p.getId()).orElseThrow().getStockQuantity()).isEqualTo(2);
   }
 
+  @Test
+  void pickupAndHandDeliveryAreFreeAndGetHandshakeCode() {
+    enable(storeB, true, true, "Santos - SP");
+    ProductModel a = product(storeA, "100.00", 5);
+    ProductModel b = product(storeB, "50.00", 5);
+
+    CheckoutPaymentDTO result = checkout.create(buyerId, new CheckoutRequestDTO(addressId, "1",
+            List.of(item(a, 1), item(b, 1)),
+            List.of(new CheckoutRequestDTO.DeliveryChoice(storeB.getId(), CheckoutRequestDTO.DeliveryType.PICKUP))));
+
+    // A: 100 + 20 + 3,00; B: 50 + 0 + 1,50
+    assertThat(result.total()).isEqualByComparingTo("174.50");
+    List<OrderModel> orders = orderRepository.findByPaymentIdOrderByOrderNumberAsc(result.paymentId());
+    OrderModel orderB = orders.stream().filter(o -> o.getStoreId().equals(storeB.getId())).findFirst().orElseThrow();
+    assertThat(orderB.getDeliveryType()).isEqualTo("PICKUP_LOCAL");
+    assertThat(orderB.getShippingCost()).isEqualByComparingTo("0");
+    assertThat(orderB.getHandshakeCode()).matches("\\d{6}");
+    OrderModel orderA = orders.stream().filter(o -> o.getStoreId().equals(storeA.getId())).findFirst().orElseThrow();
+    assertThat(orderA.getDeliveryType()).isEqualTo("SHIPPING_CARRIER");
+    assertThat(orderA.getHandshakeCode()).isNull();
+  }
+
+  @Test
+  void handDeliveryOnlyInTheStoreCityAndOptionsReflectIt() {
+    enable(storeB, true, false, "Campinas - SP");
+    ProductModel b = product(storeB, "50.00", 5);
+    var options = checkout.deliveryOptions(buyerId,
+            new com.myboxydev.dev.dto.DeliveryOptionsRequestDTO(addressId, List.of(item(b, 1))));
+    assertThat(options).singleElement().satisfies(o -> {
+      assertThat(o.handDelivery()).isFalse();
+      assertThat(o.pickup()).isFalse();
+      assertThat(o.carrier()).isTrue();
+    });
+    assertThatThrownBy(() -> checkout.create(buyerId, new CheckoutRequestDTO(addressId, null, List.of(item(b, 1)),
+            List.of(new CheckoutRequestDTO.DeliveryChoice(storeB.getId(), CheckoutRequestDTO.DeliveryType.HAND_DELIVERY)))))
+            .isInstanceOf(BusinessRuleException.class).hasMessageContaining("entrega em mãos");
+
+    enable(storeB, true, false, "Santos - SP");
+    assertThat(checkout.deliveryOptions(buyerId,
+            new com.myboxydev.dev.dto.DeliveryOptionsRequestDTO(addressId, List.of(item(b, 1)))).getFirst().handDelivery()).isTrue();
+    CheckoutPaymentDTO ok = checkout.create(buyerId, new CheckoutRequestDTO(addressId, null, List.of(item(b, 1)),
+            List.of(new CheckoutRequestDTO.DeliveryChoice(storeB.getId(), CheckoutRequestDTO.DeliveryType.HAND_DELIVERY))));
+    assertThat(ok.total()).isEqualByComparingTo("51.50");
+  }
+
+  @Test
+  void carrierWithoutServiceIdIsFieldError() {
+    ProductModel a = product(storeA, "10.00", 5);
+    assertThatThrownBy(() -> checkout.create(buyerId, request(null, item(a, 1))))
+            .isInstanceOf(FieldValidationException.class);
+  }
+
+  private void enable(StoreModel store, boolean hand, boolean pickup, String location) {
+    SellerProfileEntity seller = sellerProfileRepository.findById(store.getSellerProfileId()).orElseThrow();
+    seller.setHandshakeDeliveryEnabled(hand);
+    seller.setPickupEnabled(pickup);
+    sellerProfileRepository.save(seller);
+    store.setLocation(location);
+    storeRepository.save(store);
+  }
+
   private static CheckoutRequestDTO.CheckoutItem item(ProductModel product, int quantity) {
     return new CheckoutRequestDTO.CheckoutItem(product.getId(), quantity);
   }
 
   private CheckoutRequestDTO request(String service, CheckoutRequestDTO.CheckoutItem... items) {
-    return new CheckoutRequestDTO(addressId, service, List.of(items));
+    return new CheckoutRequestDTO(addressId, service, List.of(items), null);
   }
 
   private StoreModel sellerStore(boolean active) {
