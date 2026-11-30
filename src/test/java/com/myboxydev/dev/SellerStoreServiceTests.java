@@ -1,6 +1,8 @@
 package com.myboxydev.dev;
 
 import com.myboxydev.dev.domain.entity.SellerProfileEntity;
+import com.myboxydev.dev.domain.entity.UserAddressEntity;
+import com.myboxydev.dev.domain.enums.AddressType;
 import com.myboxydev.dev.domain.entity.UserProfileEntity;
 import com.myboxydev.dev.dto.SellerStoreDTO;
 import com.myboxydev.dev.dto.StoreSignupRequestDTO;
@@ -11,7 +13,10 @@ import com.myboxydev.dev.exception.BusinessRuleException;
 import com.myboxydev.dev.exception.FieldConflictException;
 import com.myboxydev.dev.exception.FieldValidationException;
 import com.myboxydev.dev.exception.ResourceNotFoundException;
+import com.myboxydev.dev.model.StoreModel;
 import com.myboxydev.dev.repository.SellerProfileRepository;
+import com.myboxydev.dev.repository.StoreRepository;
+import com.myboxydev.dev.repository.UserAddressRepository;
 import com.myboxydev.dev.repository.UserProfileRepository;
 import com.myboxydev.dev.service.seller.SellerStoreService;
 import org.junit.jupiter.api.Test;
@@ -36,6 +41,10 @@ class SellerStoreServiceTests {
   private SellerProfileRepository sellerProfileRepository;
   @Autowired
   private UserProfileRepository userProfileRepository;
+  @Autowired
+  private StoreRepository storeRepository;
+  @Autowired
+  private UserAddressRepository userAddressRepository;
 
   @Test
   void createsSellerProfileAndMarksUserAsSeller() {
@@ -66,6 +75,53 @@ class SellerStoreServiceTests {
     assertThat(reloaded.getIsSeller()).isTrue();
     assertThat(reloaded.getHasStoreRegistered()).isTrue();
     assertThat(service.find(user.getId())).contains(store);
+
+    StoreModel catalog = storeRepository.findById(store.storeId()).orElseThrow();
+    assertThat(catalog.getSellerProfileId()).isEqualTo(saved.getId());
+    assertThat(catalog.getName()).isEqualTo("Ateliê Barro Vivo");
+    assertThat(catalog.getLocation()).isEmpty();
+    assertThat(catalog.getImage()).isEmpty();
+    assertThat(catalog.getRating()).isEqualByComparingTo("0");
+    assertThat(catalog.getOriginPostalCode()).isNull();
+  }
+
+  @Test
+  void catalogStoreUsesSellerOriginAddressOverPrimary() {
+    UserProfileEntity user = newUser();
+    address(user, "Santos", "SP", "11035-071", true, AddressType.DELIVERY);
+    address(user, "Campinas", "SP", "13010-000", false, AddressType.SELLER_ORIGIN);
+
+    SellerStoreDTO store = service.create(user.getId(), request(uniqueHandle(), List.of(DeliveryType.PICKUP), 7));
+
+    StoreModel catalog = storeRepository.findById(store.storeId()).orElseThrow();
+    assertThat(catalog.getLocation()).isEqualTo("Campinas - SP");
+    assertThat(catalog.getOriginPostalCode()).isEqualTo("13010000");
+  }
+
+  @Test
+  void catalogStoreFallsBackToPrimaryAddress() {
+    UserProfileEntity user = newUser();
+    address(user, "Santos", "SP", "11035-071", true, AddressType.DELIVERY);
+
+    SellerStoreDTO store = service.create(user.getId(), request(uniqueHandle(), List.of(DeliveryType.PICKUP), 7));
+
+    StoreModel catalog = storeRepository.findById(store.storeId()).orElseThrow();
+    assertThat(catalog.getLocation()).isEqualTo("Santos - SP");
+    assertThat(catalog.getOriginPostalCode()).isEqualTo("11035071");
+  }
+
+  private void address(UserProfileEntity user, String city, String state, String cep, boolean primary, AddressType type) {
+    userAddressRepository.save(UserAddressEntity.builder()
+            .userProfile(user)
+            .street("Rua Teste")
+            .number("1")
+            .neighborhood("Centro")
+            .city(city)
+            .state(state)
+            .postalCode(cep)
+            .isPrimary(primary)
+            .addressType(type)
+            .build());
   }
 
   @Test
