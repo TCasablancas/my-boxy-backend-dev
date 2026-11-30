@@ -29,6 +29,10 @@ public class StoreModel {
     @Column(name = "origin_postal_code", length = 8)
     private String originPostalCode;
 
+    /** Vendedor dono da loja ({@code seller_profiles.id}). Nulo: loja de demonstração. */
+    @Column(name = "seller_profile_id", unique = true)
+    private UUID sellerProfileId;
+
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "store_categories",
@@ -51,6 +55,8 @@ public class StoreModel {
     public void setRating(BigDecimal rating) { this.rating = rating; }
     public String getOriginPostalCode() { return originPostalCode; }
     public void setOriginPostalCode(String originPostalCode) { this.originPostalCode = originPostalCode; }
+    public UUID getSellerProfileId() { return sellerProfileId; }
+    public void setSellerProfileId(UUID sellerProfileId) { this.sellerProfileId = sellerProfileId; }
     public Set<CategoryModel> getCategories() { return categories; }
     public void setCategories(Set<CategoryModel> categories) { this.categories = categories; }
 }

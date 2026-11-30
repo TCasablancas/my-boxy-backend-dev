@@ -34,6 +34,8 @@ class SellerStoreControllerTests {
            "deliveryTypes":["PICKUP"],"returnPeriodDays":7,"acceptedCurationTerms":true}
           """;
 
+  private static final UUID STORE_ID = UUID.randomUUID();
+
   @Autowired
   private MockMvc mockMvc;
 
@@ -44,12 +46,13 @@ class SellerStoreControllerTests {
   void createReturns201ForTheTokenUser() throws Exception {
     UUID user = UUID.randomUUID();
     when(service.create(eq(user), any(StoreSignupRequestDTO.class)))
-            .thenReturn(new SellerStoreDTO(UUID.randomUUID(), "Ateliê", "atelie", "APPROVED", true, 3, false));
+            .thenReturn(new SellerStoreDTO(UUID.randomUUID(), STORE_ID, "Ateliê", "atelie", "APPROVED", true, 3, false));
 
     mockMvc.perform(post("/api/v1/me/seller").with(jwt().jwt(t -> t.subject(user.toString())))
                     .contentType("application/json").content(VALID))
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.slug").value("atelie"))
+            .andExpect(jsonPath("$.storeId").value(STORE_ID.toString()))
             .andExpect(jsonPath("$.founderNumber").value(3))
             .andExpect(jsonPath("$.isFounder").value(true));
   }

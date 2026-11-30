@@ -6,7 +6,8 @@ import java.util.UUID;
 
 /** Loja do usuário logado (perfil de vendedor). */
 public record SellerStoreDTO(
-        UUID id,
+        @Schema(description = "Id do vendedor (seller_profiles)") UUID id,
+        @Schema(description = "Id da loja no catálogo (/api/stores/{id}); é a página pública da loja") UUID storeId,
         String name,
         @Schema(description = "Endereço da loja no app, já normalizado") String slug,
         @Schema(description = "Situação da curadoria. Hoje sempre APPROVED: não há fila de análise.",
