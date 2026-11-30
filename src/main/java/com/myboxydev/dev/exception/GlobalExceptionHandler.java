@@ -11,6 +11,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.time.OffsetDateTime;
@@ -120,6 +123,21 @@ public class GlobalExceptionHandler {
       request.getRequestURI(),
       OffsetDateTime.now(),
       null
+    );
+    return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
+  }
+
+  @ExceptionHandler({MaxUploadSizeExceededException.class, MissingServletRequestPartException.class, MultipartException.class})
+  public ResponseEntity<ApiErrorResponseDTO> handleBadUpload(Exception ex, HttpServletRequest request) {
+    String message = ex instanceof MaxUploadSizeExceededException
+            ? "A imagem pode ter até 5 MB" : "Envie a imagem no campo file";
+    ApiErrorResponseDTO error = new ApiErrorResponseDTO(
+      HttpStatus.BAD_REQUEST.value(),
+      "Validation Error",
+      message,
+      request.getRequestURI(),
+      OffsetDateTime.now(),
+      List.of(new ApiErrorResponseDTO.FieldErrorDTO("file", message))
     );
     return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error);
   }

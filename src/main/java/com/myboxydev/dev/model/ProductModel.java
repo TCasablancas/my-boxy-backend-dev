@@ -51,6 +51,20 @@ public class ProductModel {
     private String material;
     private String observations;
 
+    /** Estoque. Nulo: sem controle (produtos antigos). */
+    @Column(name = "stock_quantity")
+    private Integer stockQuantity;
+
+    @Column(name = "is_single_piece", nullable = false)
+    private Boolean isSinglePiece = false;
+
+    /** {@code READY_TO_SHIP} ou {@code MADE_TO_ORDER}. */
+    @Column(name = "sale_type", nullable = false, length = 20)
+    private String saleType = "READY_TO_SHIP";
+
+    @Column(name = "preparation_days")
+    private Integer preparationDays;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "store_id", nullable = false)
     private StoreModel store;
@@ -61,6 +75,16 @@ public class ProductModel {
 
     // Construtores, Getters e Setters
     public ProductModel() {}
+
+    public Integer getStockQuantity() { return stockQuantity; }
+    public void setStockQuantity(Integer stockQuantity) { this.stockQuantity = stockQuantity; }
+    public Boolean getIsSinglePiece() { return isSinglePiece; }
+    public void setIsSinglePiece(Boolean isSinglePiece) { this.isSinglePiece = isSinglePiece; }
+    public String getSaleType() { return saleType; }
+    public void setSaleType(String saleType) { this.saleType = saleType; }
+    public Integer getPreparationDays() { return preparationDays; }
+    public void setPreparationDays(Integer preparationDays) { this.preparationDays = preparationDays; }
+
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
