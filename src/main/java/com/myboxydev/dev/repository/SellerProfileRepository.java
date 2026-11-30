@@ -12,4 +12,7 @@ public interface SellerProfileRepository extends JpaRepository<SellerProfileEnti
   Optional<SellerProfileEntity> findByUserProfileId(UUID userId);
   Optional<SellerProfileEntity> findBySlug(String slug);
   boolean existsBySlugIgnoreCase(String slug);
+  Optional<SellerProfileEntity> findByStripeAccountId(String stripeAccountId);
+  boolean existsByUserProfileId(UUID userId);
+  long countByIsFounderTrue();
 }
