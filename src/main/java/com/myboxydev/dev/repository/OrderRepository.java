@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.stereotype.Repository;
 
+import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,4 +25,15 @@ public interface OrderRepository extends JpaRepository<OrderModel, UUID>, JpaSpe
   List<OrderModel> findByStoreIdOrderByCreatedAtDesc(UUID storeId);
 
   List<OrderModel> findByPaymentIdOrderByOrderNumberAsc(UUID paymentId);
+
+  List<OrderModel> findByUserIdAndStatusInOrderByCreatedAtDesc(UUID userId, Collection<String> statuses);
+
+  Optional<OrderModel> findByIdAndUserId(UUID id, UUID userId);
+
+  List<OrderModel> findByStoreIdAndStatusInOrderByCreatedAtDesc(UUID storeId, Collection<String> statuses);
+
+  Optional<OrderModel> findByIdAndStoreId(UUID id, UUID storeId);
+
+  /** Recebidos antes de [cutoff] e ainda sem repasse. */
+  List<OrderModel> findByStatusAndStripeTransferIdIsNullAndDeliveredAtBefore(String status, OffsetDateTime cutoff);
 }

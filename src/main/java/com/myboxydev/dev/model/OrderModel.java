@@ -41,6 +41,32 @@ public class OrderModel {
   @Column(name = "shipping_carrier_name")
   private String shippingCarrierName;
 
+  /** {@code SHIPPING_CARRIER}, {@code HANDSHAKE_LOCAL} (em mãos) ou {@code PICKUP_LOCAL} (retirada). */
+  @Column(name = "delivery_type", nullable = false)
+  private String deliveryType = "SHIPPING_CARRIER";
+
+  /** {@code PREPARING}, {@code SHIPPED}, {@code WAITING_HANDSHAKE}, {@code DELIVERED}, {@code HANDSHAKE_COMPLETED}, {@code CANCELLED}. */
+  @Column(name = "shipping_status", nullable = false)
+  private String shippingStatus = "PREPARING";
+
+  @Column(name = "shipped_at")
+  private OffsetDateTime shippedAt;
+
+  @Column(name = "delivered_at")
+  private OffsetDateTime deliveredAt;
+
+  @Column(name = "handshake_code")
+  private String handshakeCode;
+
+  @Column(name = "handshake_validated_at")
+  private OffsetDateTime handshakeValidatedAt;
+
+  @Column(name = "handshake_attempts", nullable = false)
+  private Integer handshakeAttempts = 0;
+
+  @Column(name = "transferred_at")
+  private OffsetDateTime transferredAt;
+
   // Endereço também nas colunas antigas (NOT NULL no banco); preencher com setShippingAddress
   @Column(name = "recipient_name", nullable = false)
   private String recipientName;
@@ -173,6 +199,23 @@ public class OrderModel {
     this.postalCode = postalCode;
     this.shippingPostalCode = postalCode;
   }
+
+  public String getDeliveryType() { return deliveryType; }
+  public void setDeliveryType(String deliveryType) { this.deliveryType = deliveryType; }
+  public String getShippingStatus() { return shippingStatus; }
+  public void setShippingStatus(String shippingStatus) { this.shippingStatus = shippingStatus; }
+  public OffsetDateTime getShippedAt() { return shippedAt; }
+  public void setShippedAt(OffsetDateTime shippedAt) { this.shippedAt = shippedAt; }
+  public OffsetDateTime getDeliveredAt() { return deliveredAt; }
+  public void setDeliveredAt(OffsetDateTime deliveredAt) { this.deliveredAt = deliveredAt; }
+  public String getHandshakeCode() { return handshakeCode; }
+  public void setHandshakeCode(String handshakeCode) { this.handshakeCode = handshakeCode; }
+  public OffsetDateTime getHandshakeValidatedAt() { return handshakeValidatedAt; }
+  public void setHandshakeValidatedAt(OffsetDateTime handshakeValidatedAt) { this.handshakeValidatedAt = handshakeValidatedAt; }
+  public Integer getHandshakeAttempts() { return handshakeAttempts; }
+  public void setHandshakeAttempts(Integer handshakeAttempts) { this.handshakeAttempts = handshakeAttempts; }
+  public OffsetDateTime getTransferredAt() { return transferredAt; }
+  public void setTransferredAt(OffsetDateTime transferredAt) { this.transferredAt = transferredAt; }
 
   public UUID getPaymentId() { return paymentId; }
   public void setPaymentId(UUID paymentId) { this.paymentId = paymentId; }

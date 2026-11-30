@@ -17,6 +17,9 @@ spring:
           jwk-set-uri: http://localhost:9999/.well-known/jwks.json
 
 app:
+  # Job de repasse desligado nos testes (PayoutServiceTests chama runOnce direto)
+  payouts:
+    enabled: false
   supabase:
     auth-url: https://example.test/auth/v1
     anon-key: test-anon-key

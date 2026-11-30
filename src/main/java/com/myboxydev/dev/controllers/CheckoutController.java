@@ -2,6 +2,8 @@ package com.myboxydev.dev.controllers;
 
 import com.myboxydev.dev.dto.CheckoutPaymentDTO;
 import com.myboxydev.dev.dto.CheckoutRequestDTO;
+import com.myboxydev.dev.dto.DeliveryOptionsRequestDTO;
+import com.myboxydev.dev.dto.StoreDeliveryOptionsDTO;
 import com.myboxydev.dev.service.payment.CheckoutService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 /** Checkout do carrinho com Pix. Exige token. */
@@ -39,6 +42,16 @@ public class CheckoutController {
   public ResponseEntity<CheckoutPaymentDTO> create(@AuthenticationPrincipal Jwt jwt,
                                                    @Valid @RequestBody CheckoutRequestDTO request) {
     return ResponseEntity.status(HttpStatus.CREATED).body(checkoutService.create(userId(jwt), request));
+  }
+
+  @ApiResponse(responseCode = "200", description = "OK")
+  @Operation(operationId = "getCheckoutDeliveryOptions",
+          summary = "Formas de entrega de cada loja do carrinho (transportadora, em mãos, retirada)")
+  @ApiResponse(responseCode = "404", description = "Endereço não encontrado")
+  @PostMapping(value = "/checkout/delivery-options", consumes = MediaType.APPLICATION_JSON_VALUE)
+  public ResponseEntity<List<StoreDeliveryOptionsDTO>> deliveryOptions(@AuthenticationPrincipal Jwt jwt,
+                                                                      @Valid @RequestBody DeliveryOptionsRequestDTO request) {
+    return ResponseEntity.ok(checkoutService.deliveryOptions(userId(jwt), request));
   }
 
   @Operation(operationId = "getMyPayment", summary = "Situação do pagamento Pix")

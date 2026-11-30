@@ -101,6 +101,11 @@ app:
       connect-webhook-secret: ${STRIPE_CONNECT_WEBHOOK_SECRET:}
       # Segredo do webhook da conta da plataforma (pagamentos Pix). Sem ele o webhook é recusado
       payments-webhook-secret: ${STRIPE_PAYMENTS_WEBHOOK_SECRET:}
+  # Repasse ao vendedor: dias depois do recebimento (prazo de devolução) e a frequência do job
+  payouts:
+    enabled: ${PAYOUTS_ENABLED:true}
+    hold-days: ${PAYOUTS_HOLD_DAYS:7}
+    interval-ms: 3600000
   # URL pública do BFF (return/refresh do onboarding da Stripe). Produção: https obrigatório
   public-url: ${APP_PUBLIC_URL:http://localhost:8080}
   cors:
