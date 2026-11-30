@@ -148,6 +148,7 @@ public class SecurityConfig {
                     .requestMatchers(HttpMethod.POST, "/api/shipping/quote").permitAll()
                     // Webhook da Stripe: autenticado pela assinatura (Stripe-Signature), não por JWT
                     .requestMatchers(HttpMethod.POST, "/api/stripe/webhooks/connect").permitAll()
+                    .requestMatchers(HttpMethod.POST, "/api/stripe/webhooks/payments").permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/checkout/express-guest").permitAll()
                     // Ferramentas de dev: o controller só existe com DEV_TOOLS_ENABLED=true e confere o token
                     .requestMatchers(HttpMethod.POST, "/api/dev/test-users").permitAll()

@@ -23,6 +23,13 @@ public class OrderItemModel {
   @Column(name = "product_name_snapshot", nullable = false)
   private String productNameSnapshot;
 
+  // Coluna antiga, NOT NULL no banco: mesmo valor do snapshot
+  @Column(name = "product_name", nullable = false)
+  private String productName;
+
+  @Column(name = "product_image", columnDefinition = "TEXT")
+  private String productImage;
+
   @Column(nullable = false)
   private Integer quantity;
 
@@ -43,7 +50,13 @@ public class OrderItemModel {
   public void setProduct(ProductModel product) { this.product = product; }
 
   public String getProductNameSnapshot() { return productNameSnapshot; }
-  public void setProductNameSnapshot(String productNameSnapshot) { this.productNameSnapshot = productNameSnapshot; }
+  public void setProductNameSnapshot(String productNameSnapshot) {
+    this.productNameSnapshot = productNameSnapshot;
+    this.productName = productNameSnapshot;
+  }
+
+  public String getProductImage() { return productImage; }
+  public void setProductImage(String productImage) { this.productImage = productImage; }
 
   public Integer getQuantity() { return quantity; }
   public void setQuantity(Integer quantity) { this.quantity = quantity; }

@@ -21,8 +21,43 @@ public class OrderModel {
   @Column(name = "user_id")
   private UUID userId;
 
+  /** Loja do catálogo ({@code stores.id}). */
   @Column(name = "store_id", nullable = false)
   private UUID storeId;
+
+  /** Pagamento que cobre este pedido (um Pix pode cobrir pedidos de várias lojas). */
+  @Column(name = "payment_id")
+  private UUID paymentId;
+
+  @Column(name = "stripe_charge_id")
+  private String stripeChargeId;
+
+  @Column(name = "paid_at")
+  private OffsetDateTime paidAt;
+
+  @Column(name = "cancelled_at")
+  private OffsetDateTime cancelledAt;
+
+  @Column(name = "shipping_carrier_name")
+  private String shippingCarrierName;
+
+  // Endereço também nas colunas antigas (NOT NULL no banco); preencher com setShippingAddress
+  @Column(name = "recipient_name", nullable = false)
+  private String recipientName;
+  @Column(name = "street", nullable = false)
+  private String street;
+  @Column(name = "number", nullable = false)
+  private String number;
+  @Column(name = "complement")
+  private String complement;
+  @Column(name = "neighborhood", nullable = false)
+  private String neighborhood;
+  @Column(name = "city", nullable = false)
+  private String city;
+  @Column(name = "state", nullable = false)
+  private String state;
+  @Column(name = "postal_code", nullable = false)
+  private String postalCode;
 
   // Campos para Comprador Convidado (Guest Checkout)
   @Column(name = "is_guest", nullable = false)
@@ -118,6 +153,38 @@ public class OrderModel {
     items.add(item);
     item.setOrder(this);
   }
+
+  /** Grava o endereço de entrega nos dois grupos de colunas do banco. */
+  public void setShippingAddress(String recipient, String street, String number, String complement,
+                                 String neighborhood, String city, String state, String postalCode) {
+    this.recipientName = recipient;
+    this.street = street;
+    this.shippingStreet = street;
+    this.number = number;
+    this.shippingNumber = number;
+    this.complement = complement;
+    this.shippingComplement = complement;
+    this.neighborhood = neighborhood;
+    this.shippingNeighborhood = neighborhood;
+    this.city = city;
+    this.shippingCity = city;
+    this.state = state;
+    this.shippingState = state;
+    this.postalCode = postalCode;
+    this.shippingPostalCode = postalCode;
+  }
+
+  public UUID getPaymentId() { return paymentId; }
+  public void setPaymentId(UUID paymentId) { this.paymentId = paymentId; }
+  public String getStripeChargeId() { return stripeChargeId; }
+  public void setStripeChargeId(String stripeChargeId) { this.stripeChargeId = stripeChargeId; }
+  public OffsetDateTime getPaidAt() { return paidAt; }
+  public void setPaidAt(OffsetDateTime paidAt) { this.paidAt = paidAt; }
+  public OffsetDateTime getCancelledAt() { return cancelledAt; }
+  public void setCancelledAt(OffsetDateTime cancelledAt) { this.cancelledAt = cancelledAt; }
+  public String getShippingCarrierName() { return shippingCarrierName; }
+  public void setShippingCarrierName(String shippingCarrierName) { this.shippingCarrierName = shippingCarrierName; }
+  public String getRecipientName() { return recipientName; }
 
   // Getters e Setters
   public UUID getId() { return id; }

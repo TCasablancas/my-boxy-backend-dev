@@ -93,13 +93,8 @@ public class GuestCheckoutService {
     order.setPaymentStatus("PENDING");
 
     // Snapshot do Endereço
-    order.setShippingStreet(request.street());
-    order.setShippingNumber(request.number());
-    order.setShippingComplement(request.complement());
-    order.setShippingNeighborhood(request.neighborhood());
-    order.setShippingCity(request.city());
-    order.setShippingState(request.state());
-    order.setShippingPostalCode(request.postalCode());
+    order.setShippingAddress(request.fullName(), request.street(), request.number(), request.complement(),
+            request.neighborhood(), request.city(), request.state(), request.postalCode());
 
     // Item do Pedido
     OrderItemModel item = new OrderItemModel();

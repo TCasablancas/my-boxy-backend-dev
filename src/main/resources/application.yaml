@@ -99,6 +99,8 @@ app:
       secret-key: ${STRIPE_SECRET_KEY:}
       # Segredo do endpoint de webhook do Connect (whsec_...). Sem ele o webhook é recusado
       connect-webhook-secret: ${STRIPE_CONNECT_WEBHOOK_SECRET:}
+      # Segredo do webhook da conta da plataforma (pagamentos Pix). Sem ele o webhook é recusado
+      payments-webhook-secret: ${STRIPE_PAYMENTS_WEBHOOK_SECRET:}
   # URL pública do BFF (return/refresh do onboarding da Stripe). Produção: https obrigatório
   public-url: ${APP_PUBLIC_URL:http://localhost:8080}
   cors:
