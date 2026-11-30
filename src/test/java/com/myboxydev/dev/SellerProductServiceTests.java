@@ -128,6 +128,7 @@ class SellerProductServiceTests {
     assertThat(product.getInStock()).isTrue();
     assertThat(product.getIsCustom()).isFalse();
     assertThat(product.getSaleType()).isEqualTo("READY_TO_SHIP");
+    assertThat(product.getLocalDeliveryPrice()).isEqualByComparingTo("8.00");
     assertThat(productMediaRepository.findByProductIdOrderByPositionAsc(product.getId()))
             .extracting(ProductMediaEntity::getUrl).containsExactly(first, second);
   }
@@ -160,7 +161,7 @@ class SellerProductServiceTests {
             .isInstanceOfSatisfying(FieldValidationException.class, e -> assertThat(e.getField()).isEqualTo("imageUrls"));
 
     ProductCreateRequestDTO unknown = new ProductCreateRequestDTO("Vela", null, UUID.randomUUID(), new BigDecimal("10"),
-            null, List.of(image()), 100, 5, 5, 5, SaleType.READY_TO_SHIP, null, false, 1);
+            null, List.of(image()), 100, 5, 5, 5, SaleType.READY_TO_SHIP, null, false, 1, null);
     assertThatThrownBy(() -> service.create(userId, unknown))
             .isInstanceOfSatisfying(FieldValidationException.class, e -> assertThat(e.getField()).isEqualTo("subcategoryId"));
   }
@@ -182,7 +183,7 @@ class SellerProductServiceTests {
 
   private ProductCreateRequestDTO request(List<String> images, SaleType saleType, Integer days, boolean single, int stock) {
     return new ProductCreateRequestDTO(" Vela de soja ", "Feita à mão", subcategory.getId(), new BigDecimal("59.9"),
-            new BigDecimal("10"), images, 350, 10, 12, 14, saleType, days, single, stock);
+            new BigDecimal("10"), images, 350, 10, 12, 14, saleType, days, single, stock, new BigDecimal("8"));
   }
 
   private UserProfileEntity newUser() {

@@ -7,7 +7,9 @@ import com.myboxydev.dev.domain.entity.UserProfileEntity;
 import com.myboxydev.dev.dto.CheckoutPaymentDTO;
 import com.myboxydev.dev.dto.CheckoutRequestDTO;
 import com.myboxydev.dev.dto.DeliveryOptionsRequestDTO;
+import com.myboxydev.dev.dto.DeliveryOptionDTO;
 import com.myboxydev.dev.dto.StoreDeliveryOptionsDTO;
+import com.myboxydev.dev.service.delivery.DeliveryOptionsService;
 import com.myboxydev.dev.dto.ShippingOptionDTO;
 import com.myboxydev.dev.dto.ShippingQuoteItemDTO;
 import com.myboxydev.dev.exception.BusinessRuleException;
@@ -67,6 +69,7 @@ public class CheckoutService {
   private final PaymentRepository paymentRepository;
   private final MelhorEnvioService melhorEnvioService;
   private final PixPaymentGateway pix;
+  private final DeliveryOptionsService deliveryOptionsService;
 
   public CheckoutService(UserAddressRepository userAddressRepository,
                          UserProfileRepository userProfileRepository,
@@ -75,7 +78,8 @@ public class CheckoutService {
                          OrderRepository orderRepository,
                          PaymentRepository paymentRepository,
                          MelhorEnvioService melhorEnvioService,
-                         PixPaymentGateway pix) {
+                         PixPaymentGateway pix,
+                         DeliveryOptionsService deliveryOptionsService) {
     this.userAddressRepository = userAddressRepository;
     this.userProfileRepository = userProfileRepository;
     this.productRepository = productRepository;
@@ -84,6 +88,7 @@ public class CheckoutService {
     this.paymentRepository = paymentRepository;
     this.melhorEnvioService = melhorEnvioService;
     this.pix = pix;
+    this.deliveryOptionsService = deliveryOptionsService;
   }
 
   @Transactional
@@ -113,13 +118,10 @@ public class CheckoutService {
       stores.putIfAbsent(store.getId(), store);
       byStore.computeIfAbsent(store.getId(), id -> new ArrayList<>()).add(product);
     }
-    Map<UUID, SellerProfileEntity> sellers = new LinkedHashMap<>();
-    for (StoreModel store : stores.values()) {
-      sellers.put(store.getId(), activeSeller(store));
-    }
-    Map<UUID, CheckoutRequestDTO.DeliveryType> choices = new LinkedHashMap<>();
+    for (StoreModel store : stores.values()) activeSeller(store);
+    Map<UUID, CheckoutRequestDTO.DeliveryChoice> choices = new LinkedHashMap<>();
     if (request.deliveries() != null) {
-      for (CheckoutRequestDTO.DeliveryChoice choice : request.deliveries()) choices.put(choice.storeId(), choice.type());
+      for (CheckoutRequestDTO.DeliveryChoice choice : request.deliveries()) choices.put(choice.storeId(), choice);
     }
 
     String postalCode = address.getPostalCode().replaceAll("\\D", "");
@@ -135,31 +137,11 @@ public class CheckoutService {
     for (Map.Entry<UUID, List<ProductModel>> entry : byStore.entrySet()) {
       StoreModel store = stores.get(entry.getKey());
       List<ProductModel> products = entry.getValue();
-      CheckoutRequestDTO.DeliveryType type = choices.getOrDefault(store.getId(), CheckoutRequestDTO.DeliveryType.CARRIER);
-      SellerProfileEntity seller = sellers.get(store.getId());
-      ShippingOptionDTO shipping = switch (type) {
-        case CARRIER -> {
-          if (!Boolean.TRUE.equals(seller.getCarrierShippingEnabled())) {
-            throw new BusinessRuleException("A loja \"" + store.getName() + "\" não envia por transportadora");
-          }
-          if (request.shippingServiceId() == null || request.shippingServiceId().isBlank()) {
-            throw new FieldValidationException("shippingServiceId", "Escolha o frete");
-          }
-          yield shippingFor(store, products, quantities, postalCode, request.shippingServiceId());
-        }
-        case HAND_DELIVERY -> {
-          if (!offersHandDelivery(seller, store, address)) {
-            throw new BusinessRuleException("A loja \"" + store.getName() + "\" não faz entrega em mãos no seu endereço");
-          }
-          yield new ShippingOptionDTO(null, "Entrega em mãos", null, BigDecimal.ZERO, null, null);
-        }
-        case PICKUP -> {
-          if (!Boolean.TRUE.equals(seller.getPickupEnabled())) {
-            throw new BusinessRuleException("A loja \"" + store.getName() + "\" não oferece retirada");
-          }
-          yield new ShippingOptionDTO(null, "Retirada na loja", null, BigDecimal.ZERO, null, null);
-        }
-      };
+      Map<ProductModel, Integer> storeItems = new LinkedHashMap<>();
+      for (ProductModel product : products) storeItems.put(product, quantities.get(product.getId()));
+      StoreDeliveryOptionsDTO available = deliveryOptionsService.forStore(store, storeItems, address);
+      DeliveryOptionDTO shipping = chosenOption(store, available, choices.get(store.getId()));
+      String type = shipping.type();
 
       OrderModel order = new OrderModel();
       BigDecimal subtotal = BigDecimal.ZERO;
@@ -196,11 +178,14 @@ public class CheckoutService {
       order.setShippingCarrier(shipping.company());
       order.setShippingCarrierName(shipping.name());
       order.setDeliveryType(switch (type) {
-        case CARRIER -> "SHIPPING_CARRIER";
-        case HAND_DELIVERY -> "HANDSHAKE_LOCAL";
-        case PICKUP -> "PICKUP_LOCAL";
+        case DeliveryOptionsService.HAND_DELIVERY -> "HANDSHAKE_LOCAL";
+        case DeliveryOptionsService.PICKUP -> "PICKUP_LOCAL";
+        case DeliveryOptionsService.SELLER_DELIVERY -> "SELLER_DELIVERY";
+        default -> "SHIPPING_CARRIER";
       });
-      if (type != CheckoutRequestDTO.DeliveryType.CARRIER) order.setHandshakeCode(handshakeCode());
+      if (DeliveryOptionsService.HAND_DELIVERY.equals(type) || DeliveryOptionsService.PICKUP.equals(type)) {
+        order.setHandshakeCode(handshakeCode());
+      }
       order.setShippingAddress(buyer.getFullName(), address.getStreet(), address.getNumber(), address.getComplement(),
               address.getNeighborhood(), address.getCity(), address.getState(), postalCode);
       orders.add(order);
@@ -245,24 +230,34 @@ public class CheckoutService {
     UserAddressEntity address = userAddressRepository.findByIdAndUserProfileId(request.addressId(), userId)
             .orElseThrow(() -> new ResourceNotFoundException("Endereço não encontrado"));
     Map<UUID, StoreModel> stores = new LinkedHashMap<>();
+    Map<UUID, Map<ProductModel, Integer>> byStore = new LinkedHashMap<>();
     for (CheckoutRequestDTO.CheckoutItem item : request.items()) {
-      productRepository.findById(item.productId()).map(ProductModel::getStore)
-              .ifPresent(store -> stores.putIfAbsent(store.getId(), store));
+      productRepository.findById(item.productId()).ifPresent(product -> {
+        StoreModel store = product.getStore();
+        stores.putIfAbsent(store.getId(), store);
+        byStore.computeIfAbsent(store.getId(), id -> new LinkedHashMap<>()).merge(product, item.quantity(), Integer::sum);
+      });
     }
-    List<StoreDeliveryOptionsDTO> options = new ArrayList<>();
-    for (StoreModel store : stores.values()) {
-      SellerProfileEntity seller = store.getSellerProfileId() == null ? null
-              : sellerProfileRepository.findById(store.getSellerProfileId()).orElse(null);
-      boolean active = seller != null && Boolean.TRUE.equals(seller.getStripeOnboardingCompleted());
-      options.add(new StoreDeliveryOptionsDTO(
-              store.getId(),
-              store.getName(),
-              active && Boolean.TRUE.equals(seller.getCarrierShippingEnabled()),
-              active && offersHandDelivery(seller, store, address),
-              active && Boolean.TRUE.equals(seller.getPickupEnabled()),
-              store.getLocation()));
+    return stores.values().stream()
+            .map(store -> deliveryOptionsService.forStore(store, byStore.get(store.getId()), address))
+            .toList();
+  }
+
+  /** Opção escolhida pelo comprador, conferida contra as disponíveis; sem escolha, a padrão. */
+  private static DeliveryOptionDTO chosenOption(StoreModel store, StoreDeliveryOptionsDTO available,
+                                                CheckoutRequestDTO.DeliveryChoice choice) {
+    if (available.options().isEmpty()) {
+      throw new BusinessRuleException("A loja \"" + store.getName() + "\" não entrega no seu endereço");
     }
-    return options;
+    if (choice == null) return available.defaultOption();
+    String type = choice.type().name();
+    return available.options().stream()
+            .filter(option -> option.type().equals(type))
+            .filter(option -> !DeliveryOptionsService.CARRIER.equals(type)
+                    || (choice.shippingServiceId() != null && choice.shippingServiceId().equals(option.serviceId())))
+            .findFirst()
+            .orElseThrow(() -> new BusinessRuleException(
+                    "A forma de entrega escolhida não está disponível para a loja \"" + store.getName() + "\""));
   }
 
   private SellerProfileEntity activeSeller(StoreModel store) {
@@ -272,35 +267,16 @@ public class CheckoutService {
             .orElseThrow(() -> new BusinessRuleException("A loja \"" + store.getName() + "\" ainda não recebe pagamentos"));
   }
 
-  /** Em mãos só quando a loja oferece e o comprador está na mesma cidade/UF da loja. */
-  static boolean offersHandDelivery(SellerProfileEntity seller, StoreModel store, UserAddressEntity address) {
-    if (seller == null || !Boolean.TRUE.equals(seller.getHandshakeDeliveryEnabled())) return false;
-    String location = store.getLocation() == null ? "" : store.getLocation();
-    return !location.isBlank() && normalize(location).equals(normalize(address.getCity() + " - " + address.getState()));
-  }
 
-  private static String normalize(String value) {
-    return java.text.Normalizer.normalize(value, java.text.Normalizer.Form.NFD)
-            .replaceAll("\\p{M}", "").replaceAll("\\s+", " ").trim().toLowerCase();
-  }
+
+
 
   /** 6 dígitos que o comprador mostra ao vendedor na entrega em mãos/retirada. */
   private static String handshakeCode() {
     return String.format("%06d", RANDOM.nextInt(1_000_000));
   }
 
-  /** Cotação só dos itens da loja (origem dela), no serviço escolhido pelo comprador. */
-  private ShippingOptionDTO shippingFor(StoreModel store, List<ProductModel> products, Map<UUID, Integer> quantities,
-                                        String postalCode, String serviceId) {
-    List<ShippingQuoteItemDTO> items = products.stream()
-            .map(p -> new ShippingQuoteItemDTO(p.getId(), quantities.get(p.getId())))
-            .toList();
-    return melhorEnvioService.quote(items, postalCode).stream()
-            .filter(option -> serviceId.equals(option.id()) && option.error() == null && option.price() != null)
-            .findFirst()
-            .orElseThrow(() -> new BusinessRuleException(
-                    "O frete escolhido não atende a loja \"" + store.getName() + "\". Escolha outro frete."));
-  }
+
 
   private static CheckoutPaymentDTO toDto(PaymentEntity payment, List<OrderModel> orders, Map<UUID, StoreModel> stores) {
     return new CheckoutPaymentDTO(

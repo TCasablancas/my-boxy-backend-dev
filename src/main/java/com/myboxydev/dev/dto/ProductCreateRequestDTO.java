@@ -72,7 +72,12 @@ public record ProductCreateRequestDTO(
 
         @Min(value = 0, message = "O estoque não pode ser negativo")
         @Max(value = 999, message = "O estoque pode ser até 999")
-        Integer stockQuantity
+        Integer stockQuantity,
+
+        @Schema(description = "Valor da entrega própria na sua região (vazio: sem entrega própria)")
+        @DecimalMin(value = "0", message = "O valor da entrega não pode ser negativo")
+        @DecimalMax(value = "1000", message = "O valor da entrega pode ser até R$ 1.000")
+        BigDecimal localDeliveryPrice
 ) {
   public enum SaleType { READY_TO_SHIP, MADE_TO_ORDER }
 }

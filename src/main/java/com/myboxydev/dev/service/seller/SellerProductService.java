@@ -121,6 +121,8 @@ public class SellerProductService {
     product.setIsSinglePiece(singlePiece);
     product.setSaleType(request.saleType().name());
     product.setPreparationDays(request.preparationDays());
+    product.setLocalDeliveryPrice(request.localDeliveryPrice() == null
+            ? null : request.localDeliveryPrice().setScale(2, RoundingMode.HALF_UP));
     product = productRepository.save(product);
 
     for (int i = 0; i < images.size(); i++) {
