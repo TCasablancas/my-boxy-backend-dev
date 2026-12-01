@@ -1,1 +1,7 @@
 .env
+
+# Build do Maven
+target/
+
+# macOS
+.DS_Store
