@@ -45,7 +45,12 @@ public record UserSignupRequestDTO(
   // Opcional: o endereço de entrega pode ser pedido só no primeiro checkout
   @JsonProperty("address")
   @Valid
-  UserSignupAddressRequestDTO address
+  UserSignupAddressRequestDTO address,
+
+  // Versão dos Termos de Uso e da Política de Privacidade aceita no app; opcional para clientes antigos
+  @JsonProperty("terms_version")
+  @Size(max = 20, message = "Versão dos termos inválida")
+  String termsVersion
 ) {
   public record UserSignupAddressRequestDTO(
     @JsonProperty("postal_code")

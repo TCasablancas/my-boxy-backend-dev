@@ -13,6 +13,7 @@ import com.myboxydev.dev.exception.FieldConflictException;
 import com.myboxydev.dev.exception.FieldValidationException;
 import com.myboxydev.dev.repository.UserAddressRepository;
 import com.myboxydev.dev.repository.UserProfileRepository;
+import com.myboxydev.dev.repository.UserTermsAcceptanceRepository;
 import com.myboxydev.dev.service.SupabaseAuthClient;
 import com.myboxydev.dev.service.UserSignupService;
 import com.myboxydev.dev.util.CpfUtils;
@@ -49,6 +50,7 @@ class UserSignupServiceTests {
   private UserProfileRepository userProfileRepository;
   private UserAddressRepository userAddressRepository;
   private SupabaseAuthClient supabaseAuthClient;
+  private UserTermsAcceptanceRepository termsAcceptanceRepository;
   private UserSignupService service;
 
   @BeforeEach
@@ -56,6 +58,7 @@ class UserSignupServiceTests {
     userProfileRepository = mock(UserProfileRepository.class);
     userAddressRepository = mock(UserAddressRepository.class);
     supabaseAuthClient = mock(SupabaseAuthClient.class);
+    termsAcceptanceRepository = mock(UserTermsAcceptanceRepository.class);
     TransactionTemplate transactionTemplate = mock(TransactionTemplate.class);
     when(transactionTemplate.execute(any())).thenAnswer(invocation ->
             invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
@@ -65,7 +68,8 @@ class UserSignupServiceTests {
     properties.setCpfHashPepper("pepper");
 
     service = new UserSignupService(
-            userProfileRepository, userAddressRepository, supabaseAuthClient, properties, transactionTemplate);
+            userProfileRepository, userAddressRepository, supabaseAuthClient, properties, transactionTemplate,
+            termsAcceptanceRepository);
 
     when(userProfileRepository.findById(USER_ID)).thenReturn(Optional.empty());
     when(userProfileRepository.saveAndFlush(any(UserProfileEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -294,12 +298,30 @@ class UserSignupServiceTests {
     when(supabaseAuthClient.signUp(anyString(), anyString(), anyMap())).thenReturn(USER_ID);
     UserSignupRequestDTO base = request("ana", VALID_CPF);
     UserSignupRequestDTO withoutAddress = new UserSignupRequestDTO(
-            base.fullName(), base.alias(), base.cpf(), base.email(), base.phoneNumber(), base.password(), null);
+            base.fullName(), base.alias(), base.cpf(), base.email(), base.phoneNumber(), base.password(), null, null);
 
     UserSignupResponseDTO response = service.signup(withoutAddress);
 
     assertThat(response.id()).isEqualTo(USER_ID);
     verify(userAddressRepository, never()).save(any());
+  }
+
+  @Test
+  void signupWithTermsVersionRecordsTheAcceptance() {
+    when(supabaseAuthClient.signUp(eq("ana@myboxy.com"), eq("s3nh@forte"), anyMap())).thenReturn(USER_ID);
+
+    service.signup(request("ana.souza", VALID_CPF, " 2026-12-02 "));
+
+    verify(termsAcceptanceRepository).accept(USER_ID, "2026-12-02");
+  }
+
+  @Test
+  void signupWithoutTermsVersionRecordsNothing() {
+    when(supabaseAuthClient.signUp(eq("ana@myboxy.com"), eq("s3nh@forte"), anyMap())).thenReturn(USER_ID);
+
+    service.signup(request("ana.souza", VALID_CPF));
+
+    verify(termsAcceptanceRepository, never()).accept(any(), any());
   }
 
   private DataIntegrityViolationException integrityViolation(String sqlState, String constraint) {
@@ -309,6 +331,10 @@ class UserSignupServiceTests {
   }
 
   private UserSignupRequestDTO request(String alias, String cpf) {
+    return request(alias, cpf, null);
+  }
+
+  private UserSignupRequestDTO request(String alias, String cpf, String termsVersion) {
     return new UserSignupRequestDTO(
             "Ana Souza",
             alias,
@@ -317,7 +343,8 @@ class UserSignupServiceTests {
             "(11) 98888-7777",
             "s3nh@forte",
             new UserSignupRequestDTO.UserSignupAddressRequestDTO(
-                    "01001-000", "Rua das Flores", "123", " ", "Centro", "São Paulo", "sp", "BR")
+                    "01001-000", "Rua das Flores", "123", " ", "Centro", "São Paulo", "sp", "BR"),
+            termsVersion
     );
   }
 }

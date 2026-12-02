@@ -16,6 +16,7 @@ import com.myboxydev.dev.exception.FieldConflictException;
 import com.myboxydev.dev.exception.FieldValidationException;
 import com.myboxydev.dev.repository.UserAddressRepository;
 import com.myboxydev.dev.repository.UserProfileRepository;
+import com.myboxydev.dev.repository.UserTermsAcceptanceRepository;
 import com.myboxydev.dev.util.CpfUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,6 +56,7 @@ public class UserSignupService {
   private final SupabaseAuthClient supabaseAuthClient;
   private final AppSecurityProperties appSecurityProperties;
   private final TransactionTemplate transactionTemplate;
+  private final UserTermsAcceptanceRepository termsAcceptanceRepository;
 
   public UserSignupResponseDTO signup(UserSignupRequestDTO request) {
     SignupData data = validate(request);
@@ -289,6 +291,11 @@ public class UserSignupService {
     profile.setHasStoreRegistered(false);
     profile.setStatus(UserStatus.ACTIVE);
     profile = userProfileRepository.saveAndFlush(profile);
+
+    // Aceite dos termos na mesma transação: se o cadastro for desfeito, o aceite também é
+    if (request.termsVersion() != null && !request.termsVersion().isBlank()) {
+      termsAcceptanceRepository.accept(userId, request.termsVersion().trim());
+    }
 
     UserSignupRequestDTO.UserSignupAddressRequestDTO address = request.address();
     if (address == null) {
