@@ -72,6 +72,7 @@ public class DevToolsController {
             orDefault(input.email(), "teste." + suffix + "@example.com"),
             orDefault(input.phoneNumber(), "11999999999"),
             password,
+            null,
             null
     ));
     return ResponseEntity.status(HttpStatus.CREATED).body(new DevTestUserResponseDTO(user, password, cpf));
