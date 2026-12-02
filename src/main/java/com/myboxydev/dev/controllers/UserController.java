@@ -1,6 +1,7 @@
 package com.myboxydev.dev.controllers;
 
 import com.myboxydev.dev.dto.*;
+import com.myboxydev.dev.service.TermsAcceptanceService;
 import com.myboxydev.dev.service.UserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class UserController {
   private final UserService userService;
+  private final TermsAcceptanceService termsAcceptanceService;
 
   @GetMapping("/me")
   public ResponseEntity<UserProfileResponseDTO> getMyProfile(@AuthenticationPrincipal Jwt jwt) {
@@ -44,6 +46,15 @@ public class UserController {
           @Valid @RequestBody UpdateAliasRequestDTO request) {
     UUID userId = UUID.fromString(jwt.getSubject());
     return ResponseEntity.ok(userService.updateAlias(userId, request.alias()));
+  }
+
+  /** Registra que o usuário aceitou os Termos de Uso e a Política de Privacidade na versão enviada. */
+  @PostMapping("/me/terms-acceptance")
+  public ResponseEntity<Void> acceptTerms(
+          @AuthenticationPrincipal Jwt jwt,
+          @Valid @RequestBody TermsAcceptanceRequestDTO request) {
+    termsAcceptanceService.accept(UUID.fromString(jwt.getSubject()), request.termsVersion());
+    return ResponseEntity.noContent().build();
   }
 
   @PutMapping("/me/document")
