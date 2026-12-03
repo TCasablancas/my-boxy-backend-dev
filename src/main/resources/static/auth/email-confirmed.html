@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#F7F7F5">
+<title>Confirmação de e-mail · MyBoxy</title>
+<style>
+@font-face{font-family:Lexend;font-weight:400;font-display:swap;src:url("/auth/fonts/Lexend-Regular.ttf") format("truetype")}
+@font-face{font-family:Lexend;font-weight:500;font-display:swap;src:url("/auth/fonts/Lexend-Medium.ttf") format("truetype")}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:Lexend,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#F7F7F5;color:#1A1D1F;
+min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;
+padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));-webkit-font-smoothing:antialiased}
+.logo{width:120px;height:auto;margin-bottom:28px}
+.card{width:100%;max-width:420px;background:#FFFFFF;border:1px solid #E8EBED;border-radius:16px;
+box-shadow:0 3px 8px 2px rgba(158,158,158,.12);padding:32px 24px 28px;text-align:center}
+.badge{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:0 auto 20px}
+.badge svg{width:32px;height:32px}
+.ok .badge{background:#BFF578;color:#1F6607}
+.fail .badge{background:#FFF4D6;color:#B7791F}
+h1{font-size:22px;font-weight:500;letter-spacing:-.5px;line-height:1.3;margin:0 0 10px}
+p{font-size:15px;line-height:1.55;color:#6F767E;margin:0}
+.steps{text-align:left;margin:24px 0 0;padding:16px;background:#F8F9FB;border-radius:12px;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;font-size:14px;line-height:1.45;color:#1A1D1F}
+.steps li+li{margin-top:12px}
+.steps li::before{content:counter(s);flex:none;width:22px;height:22px;border-radius:50%;background:#1F6607;color:#fff;
+font-size:12px;font-weight:500;display:grid;place-items:center}
+.fail .steps li::before{background:#6F767E}
+.foot{margin-top:24px;font-size:12px;color:#9A9FA5;text-align:center}
+[hidden]{display:none!important}
+.card{animation:in .5s cubic-bezier(.22,1,.36,1) both}
+@keyframes in{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.card{animation:none}}
+</style>
+</head>
+<body>
+<img class="logo" src="/auth/mb-logo.svg" alt="MyBoxy">
+
+<main id="ok" class="card ok" aria-live="polite">
+  <div class="badge" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+  </div>
+  <h1>E-mail confirmado!</h1>
+  <p>Sua conta MyBoxy está pronta.</p>
+  <ol class="steps">
+    <li>Volte ao app MyBoxy.</li>
+    <li>Toque em “Já tenho conta” e entre com seu e-mail e senha.</li>
+  </ol>
+</main>
+
+<main id="fail" class="card fail" aria-live="polite" hidden>
+  <div class="badge" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v5"/><path d="M12 16.5h.01"/><circle cx="12" cy="12" r="9.5"/></svg>
+  </div>
+  <h1>Link expirado ou já usado</h1>
+  <p id="fail-message">Este link de confirmação não vale mais.</p>
+  <ol class="steps">
+    <li>Abra o app MyBoxy e tente entrar com seu e-mail e senha.</li>
+    <li>Toque em “Reenviar link” e abra o e-mail novo.</li>
+  </ol>
+</main>
+
+<p class="foot">Pode fechar esta janela.</p>
+
+<script>
+(function () {
+  var params = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  new URLSearchParams(window.location.search).forEach(function (value, key) {
+    if (!params.has(key)) params.set(key, value);
+  });
+  if (window.location.hash || window.location.search) {
+    history.replaceState(null, '', window.location.pathname);
+  }
+  var error = params.get('error') || params.get('error_code');
+  if (!error) return;
+  document.getElementById('ok').hidden = true;
+  document.getElementById('fail').hidden = false;
+  if (params.get('error_code') !== 'otp_expired') {
+    document.getElementById('fail-message').textContent = 'Não foi possível confirmar seu e-mail por este link.';
+  }
+})();
+</script>
+</body>
+</html>

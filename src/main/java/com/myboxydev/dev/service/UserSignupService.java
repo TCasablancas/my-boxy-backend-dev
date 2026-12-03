@@ -292,7 +292,6 @@ public class UserSignupService {
     profile.setStatus(UserStatus.ACTIVE);
     profile = userProfileRepository.saveAndFlush(profile);
 
-    // Aceite dos termos na mesma transação: se o cadastro for desfeito, o aceite também é
     if (request.termsVersion() != null && !request.termsVersion().isBlank()) {
       termsAcceptanceRepository.accept(userId, request.termsVersion().trim());
     }

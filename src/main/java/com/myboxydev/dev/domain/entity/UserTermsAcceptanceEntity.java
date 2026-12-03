@@ -7,7 +7,6 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
-/** Aceite dos Termos de Uso e da Política de Privacidade, por versão. */
 @Entity
 @Table(name = "user_terms_acceptances", schema = "public")
 @Getter

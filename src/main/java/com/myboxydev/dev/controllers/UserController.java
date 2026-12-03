@@ -48,7 +48,11 @@ public class UserController {
     return ResponseEntity.ok(userService.updateAlias(userId, request.alias()));
   }
 
-  /** Registra que o usuário aceitou os Termos de Uso e a Política de Privacidade na versão enviada. */
+  @GetMapping("/me/terms-acceptance")
+  public ResponseEntity<TermsAcceptanceStatusDTO> getTermsAcceptance(@AuthenticationPrincipal Jwt jwt) {
+    return ResponseEntity.ok(termsAcceptanceService.status(UUID.fromString(jwt.getSubject())));
+  }
+
   @PostMapping("/me/terms-acceptance")
   public ResponseEntity<Void> acceptTerms(
           @AuthenticationPrincipal Jwt jwt,

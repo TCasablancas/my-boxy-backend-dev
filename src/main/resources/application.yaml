@@ -106,6 +106,8 @@ app:
     enabled: ${PAYOUTS_ENABLED:true}
     hold-days: ${PAYOUTS_HOLD_DAYS:7}
     interval-ms: 3600000
+  terms:
+    current-version: ${TERMS_CURRENT_VERSION:2026-12-02}
   # URL pública do BFF (return/refresh do onboarding da Stripe). Produção: https obrigatório
   public-url: ${APP_PUBLIC_URL:http://localhost:8080}
   cors:
@@ -118,7 +120,7 @@ app:
     auth-url: ${SUPABASE_JWT_ISSUER_URI:https://uzgpndjyjfmwzteygbjb.supabase.co/auth/v1}
     anon-key: ${SUPABASE_ANON_KEY:}
     service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
-    email-redirect-url: ${SUPABASE_EMAIL_REDIRECT_URL:}
+    email-redirect-url: ${SUPABASE_EMAIL_REDIRECT_URL:${APP_PUBLIC_URL:http://localhost:8080}/auth/email-confirmed}
   security:
     # Sem valor padrão: sem a variável o boot falha, em vez de cifrar CPF com chave pública
     pgcrypto-secret-key: ${PGCRYPTO_SECRET_KEY:}

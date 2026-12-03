@@ -1,5 +1,3 @@
--- Aceite dos Termos de Uso e da Política de Privacidade pelo usuário, uma linha por versão.
--- Aplicar à mão ANTES do deploy do BFF.
 begin;
 
 create table public.user_terms_acceptances (

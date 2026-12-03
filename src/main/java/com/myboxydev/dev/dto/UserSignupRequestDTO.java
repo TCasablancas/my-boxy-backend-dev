@@ -47,7 +47,6 @@ public record UserSignupRequestDTO(
   @Valid
   UserSignupAddressRequestDTO address,
 
-  // Versão dos Termos de Uso e da Política de Privacidade aceita no app; opcional para clientes antigos
   @JsonProperty("terms_version")
   @Size(max = 20, message = "Versão dos termos inválida")
   String termsVersion
