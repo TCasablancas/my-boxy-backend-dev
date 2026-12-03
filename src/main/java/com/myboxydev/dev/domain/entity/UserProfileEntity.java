@@ -29,11 +29,10 @@ public class UserProfileEntity {
   @Column(name = "alias", nullable = false, unique = true, length = 50)
   private String alias;
 
-  // NOT NULL no Supabase: o cadastro grava o CPF já cifrado no próprio INSERT
-  @Column(name = "cpf_encrypted", nullable = false, columnDefinition = "TEXT")
+  @Column(name = "cpf_encrypted", columnDefinition = "TEXT")
   private String cpfEncrypted;
 
-  @Column(name = "cpf_hash", nullable = false, unique = true, length = 64)
+  @Column(name = "cpf_hash", unique = true, length = 64)
   private String cpfHash;
 
   @Column(name = "has_cpf_registered", nullable = false)

@@ -121,6 +121,7 @@ app:
     anon-key: ${SUPABASE_ANON_KEY:}
     service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
     email-redirect-url: ${SUPABASE_EMAIL_REDIRECT_URL:${APP_PUBLIC_URL:http://localhost:8080}/auth/email-confirmed}
+    social-redirect-url: ${SUPABASE_SOCIAL_REDIRECT_URL:com.myboxy.app://login-callback}
   security:
     # Sem valor padrão: sem a variável o boot falha, em vez de cifrar CPF com chave pública
     pgcrypto-secret-key: ${PGCRYPTO_SECRET_KEY:}

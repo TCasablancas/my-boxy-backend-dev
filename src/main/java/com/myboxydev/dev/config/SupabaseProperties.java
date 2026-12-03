@@ -28,6 +28,8 @@ public class SupabaseProperties {
 
   private String emailRedirectUrl;
 
+  private String socialRedirectUrl;
+
   public String getAuthUrl() {
     return authUrl.endsWith("/") ? authUrl.substring(0, authUrl.length() - 1) : authUrl;
   }
