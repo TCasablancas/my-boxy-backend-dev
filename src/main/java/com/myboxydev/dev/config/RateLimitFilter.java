@@ -31,17 +31,19 @@ public class RateLimitFilter extends OncePerRequestFilter {
   private static final int MAX_TRACKED_KEYS = 50_000;
 
   /** "MÉTODO caminho" → máximo de requisições por minuto por IP. */
-  private static final Map<String, Integer> LIMITS = Map.of(
-          "POST /api/auth/login", 10,
-          "POST /api/auth/refresh", 30,
-          "POST /api/auth/signup", 5,
-          "POST /api/auth/signup/check-alias", 60,
-          "POST /api/auth/signup/check-cpf", 10,
-          "POST /api/auth/signup/resend-confirmation", 3,
-          "POST /api/shipping/calculate", 30,
-          "POST /api/shipping/quote", 30,
-          "POST /api/checkout/express-guest", 10,
-          "POST /api/dev/test-users", 20
+  private static final Map<String, Integer> LIMITS = Map.ofEntries(
+          Map.entry("POST /api/auth/login", 10),
+          Map.entry("POST /api/auth/refresh", 30),
+          Map.entry("POST /api/auth/signup", 5),
+          Map.entry("POST /api/auth/signup/check-alias", 60),
+          Map.entry("POST /api/auth/signup/check-cpf", 10),
+          Map.entry("POST /api/auth/signup/resend-confirmation", 3),
+          Map.entry("GET /api/auth/social/authorize", 30),
+          Map.entry("POST /api/auth/social/exchange", 10),
+          Map.entry("POST /api/shipping/calculate", 30),
+          Map.entry("POST /api/shipping/quote", 30),
+          Map.entry("POST /api/checkout/express-guest", 10),
+          Map.entry("POST /api/dev/test-users", 20)
   );
 
   private final Map<String, Window> windows = new ConcurrentHashMap<>();

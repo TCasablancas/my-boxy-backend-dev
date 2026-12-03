@@ -25,10 +25,21 @@ class EntityMappingTests {
     var descriptor = entityManagerFactory.unwrap(SessionFactoryImplementor.class).getMappingMetamodel()
             .getEntityDescriptor(UserProfileEntity.class);
 
-    for (String attribute : List.of("fullName", "alias", "cpfEncrypted", "cpfHash", "email", "isSeller",
+    for (String attribute : List.of("fullName", "alias", "email", "isSeller",
             "status", "createdAt", "updatedAt", "hasCpfRegistered", "hasStoreRegistered")) {
       descriptor.findAttributeMapping(attribute).forEachSelectable((index, selectable) ->
               assertThat(selectable.isNullable()).as(selectable.getSelectionExpression()).isFalse());
+    }
+  }
+
+  @Test
+  void userProfileCpfIsOptionalForSocialLogin() {
+    var descriptor = entityManagerFactory.unwrap(SessionFactoryImplementor.class).getMappingMetamodel()
+            .getEntityDescriptor(UserProfileEntity.class);
+
+    for (String attribute : List.of("cpfEncrypted", "cpfHash", "phoneNumber")) {
+      descriptor.findAttributeMapping(attribute).forEachSelectable((index, selectable) ->
+              assertThat(selectable.isNullable()).as(selectable.getSelectionExpression()).isTrue());
     }
   }
 }
