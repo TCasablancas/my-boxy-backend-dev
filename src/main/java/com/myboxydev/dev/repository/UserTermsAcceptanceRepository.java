@@ -6,10 +6,12 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public interface UserTermsAcceptanceRepository extends JpaRepository<UserTermsAcceptanceEntity, UUID> {
-  /** Grava o aceite; a mesma versão aceita de novo não cria outra linha. */
+  Optional<UserTermsAcceptanceEntity> findByUserIdAndTermsVersion(UUID userId, String termsVersion);
+
   @Modifying
   @Query(value = """
           INSERT INTO public.user_terms_acceptances (user_id, terms_version) VALUES (:userId, :termsVersion)

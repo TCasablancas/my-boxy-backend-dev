@@ -132,6 +132,7 @@ public class SecurityConfig {
           // Páginas de volta do onboarding da Stripe (abertas no navegador, sem token)
           "/stripe/connect/return",
           "/stripe/connect/refresh",
+          "/auth/**",
   };
 
   @Bean
