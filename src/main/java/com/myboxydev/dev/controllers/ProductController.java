@@ -9,7 +9,10 @@ import com.myboxydev.dev.dto.SubcategoryDTO;
 import com.myboxydev.dev.model.ProductModel;
 import com.myboxydev.dev.repository.ProductMediaRepository;
 import com.myboxydev.dev.repository.ProductRepository;
+import com.myboxydev.dev.service.ProductSuggestionService;
 import com.myboxydev.dev.specification.ProductSpecifications;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,6 +28,7 @@ import java.util.stream.Collectors;
 public class ProductController {
   private final ProductRepository productRepository;
   private final ProductMediaRepository productMediaRepository;
+  private final ProductSuggestionService productSuggestionService;
 
   // Home / Listagem / Busca / Navegação por categoria — tudo no mesmo endpoint,
   // já que os filtros são opcionais e combináveis.
@@ -49,6 +53,18 @@ public class ProductController {
             .map(this::toCardDTO)
             .collect(Collectors.toList());
     return ResponseEntity.ok(products);
+  }
+
+  @Operation(operationId = "listSuggestions",
+          summary = "Sugestões de palavras-chave para a busca (produtos, subcategorias e categorias)")
+  @GetMapping("/suggestions")
+  public ResponseEntity<List<String>> listSuggestions(
+          @Parameter(description = "Texto digitado. Menos de 2 caracteres devolve lista vazia.")
+          @RequestParam(required = false) String q,
+          @Parameter(description = "Máximo de sugestões, de 1 a 20 (padrão 8).")
+          @RequestParam(required = false) Integer limit
+  ) {
+    return ResponseEntity.ok(productSuggestionService.suggest(q, limit));
   }
 
   // Página do Produto
