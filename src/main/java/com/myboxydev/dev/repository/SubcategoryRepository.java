@@ -11,12 +11,12 @@ import java.util.UUID;
 public interface SubcategoryRepository extends JpaRepository<SubcategoryModel, UUID> {
     List<SubcategoryModel> findAllByOrderBySortOrderAsc();
 
-    // Sugestões da busca: nomes distintos que contêm o termo, os que começam com ele primeiro.
     @Query("""
             SELECT e.name FROM SubcategoryModel e
-            WHERE LOWER(e.name) LIKE :contains ESCAPE '!'
+            WHERE function('f_unaccent' as String, LOWER(e.name)) LIKE function('f_unaccent' as String, LOWER(:contains)) ESCAPE '!'
             GROUP BY e.name
-            ORDER BY CASE WHEN LOWER(e.name) LIKE :prefix ESCAPE '!' THEN 0 ELSE 1 END, LOWER(e.name)
+            ORDER BY CASE WHEN function('f_unaccent' as String, LOWER(e.name)) LIKE function('f_unaccent' as String, LOWER(:prefix)) ESCAPE '!' THEN 0 ELSE 1 END,
+                     function('f_unaccent' as String, LOWER(e.name))
             """)
     List<String> findNameSuggestions(@Param("contains") String contains, @Param("prefix") String prefix, Limit limit);
 }
