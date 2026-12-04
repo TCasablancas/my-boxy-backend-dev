@@ -29,7 +29,10 @@ public class ProductSpecifications {
             List<Predicate> predicates = new ArrayList<>();
 
             if (name != null && !name.isBlank()) {
-                predicates.add(cb.like(cb.lower(root.get("name")), "%" + name.toLowerCase() + "%"));
+                predicates.add(cb.like(
+                    cb.function("f_unaccent", String.class, cb.lower(root.get("name"))),
+                    cb.function("f_unaccent", String.class, cb.lower(cb.literal("%" + name + "%")))
+                ));
             }
             if (storeId != null) {
                 predicates.add(cb.equal(root.get("store").get("id"), storeId));

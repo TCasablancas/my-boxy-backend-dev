@@ -9,6 +9,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.text.Collator;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -25,15 +27,12 @@ public class ProductSuggestionService {
   static final int MIN_QUERY_LENGTH = 2;
 
   private static final Locale PT_BR = Locale.of("pt", "BR");
+  private static final Pattern DIACRITICS = Pattern.compile("\\p{M}+");
 
   private final ProductRepository productRepository;
   private final SubcategoryRepository subcategoryRepository;
   private final CategoryRepository categoryRepository;
 
-  /**
-   * Palavras-chave para a busca: nomes de produtos, subcategorias e categorias que contêm o termo.
-   * Cada fonte já vem limitada do banco; aqui só junta, ordena (prefixo primeiro) e tira repetidos.
-   */
   @Transactional(readOnly = true)
   public List<String> suggest(String query, Integer limit) {
     String term = query == null ? "" : query.trim().toLowerCase(PT_BR);
@@ -53,9 +52,10 @@ public class ProductSuggestionService {
     candidates.addAll(categoryRepository.findNameSuggestions(contains, prefix, dbLimit));
 
     Collator collator = Collator.getInstance(PT_BR);
-    collator.setStrength(Collator.SECONDARY);
+    collator.setStrength(Collator.PRIMARY);
+    String plainTerm = normalize(term);
     Comparator<String> order = Comparator
-            .<String, Boolean>comparing(name -> !name.toLowerCase(PT_BR).startsWith(term))
+            .<String, Boolean>comparing(name -> !normalize(name).startsWith(plainTerm))
             .thenComparing(collator::compare);
 
     Map<String, String> unique = new LinkedHashMap<>();
@@ -64,9 +64,14 @@ public class ProductSuggestionService {
             .map(String::trim)
             .filter(name -> !name.isEmpty())
             .sorted(order)
-            .forEach(name -> unique.putIfAbsent(name.toLowerCase(PT_BR), name));
+            .forEach(name -> unique.putIfAbsent(normalize(name), name));
 
     return unique.values().stream().limit(safeLimit).toList();
+  }
+
+  private static String normalize(String value) {
+    String decomposed = Normalizer.normalize(value.toLowerCase(PT_BR), Normalizer.Form.NFD);
+    return DIACRITICS.matcher(decomposed).replaceAll("");
   }
 
   // O termo vem do usuário: %, _ e o próprio caractere de escape não podem virar curinga

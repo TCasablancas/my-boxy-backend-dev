@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -115,6 +116,50 @@ class ProductSuggestionsControllerTests {
     mockMvc.perform(get("/api/products/suggestions").param("q", "peça").param("limit", "0"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(1));
+  }
+
+  @Test
+  void productListNameFilterIgnoresAccents() throws Exception {
+    product("Vaso de Cerâmica");
+    product("ceramica rústica");
+    em.flush();
+
+    mockMvc.perform(get("/api/products").param("name", "ceramica"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[*].name", containsInAnyOrder("Vaso de Cerâmica", "ceramica rústica")));
+    mockMvc.perform(get("/api/products").param("name", "CERÂMICA"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[*].name", containsInAnyOrder("Vaso de Cerâmica", "ceramica rústica")));
+    mockMvc.perform(get("/api/products").param("name", "rustica"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[*].name", contains("ceramica rústica")));
+  }
+
+  @Test
+  void suggestionsIgnoreAccentsAndKeepOriginalSpelling() throws Exception {
+    product("Cerâmica pintada");
+    product("Vaso de cerâmica");
+    em.flush();
+
+    mockMvc.perform(get("/api/products/suggestions").param("q", "ceramica"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", contains("Cerâmica pintada", "Vaso de cerâmica")));
+    mockMvc.perform(get("/api/products/suggestions").param("q", "decoracao"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", contains("Decoração")));
+  }
+
+  @Test
+  void suggestionsDoNotDuplicateNamesThatDifferOnlyByAccents() throws Exception {
+    product("Cerâmica");
+    product("Ceramica");
+    product("CERAMICA");
+    em.flush();
+
+    mockMvc.perform(get("/api/products/suggestions").param("q", "cerâm"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0]").value(org.hamcrest.Matchers.oneOf("Cerâmica", "Ceramica", "CERAMICA")));
   }
 
   @Test
