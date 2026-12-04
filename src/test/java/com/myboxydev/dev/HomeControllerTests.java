@@ -39,7 +39,7 @@ class HomeControllerTests {
   void bannersArePublicCachedAndSnakeCase() throws Exception {
     UUID id = UUID.randomUUID();
     when(homeService.getLiveBanners()).thenReturn(List.of(
-            new HomeBannerDTO(id, "https://cdn.test/a.webp", "Promoção", "/search", null)));
+            new HomeBannerDTO(id, "https://cdn.test/a.webp", "Promoção", "/search", null, null, null)));
 
     mockMvc.perform(get("/api/home/banners"))
             .andExpect(status().isOk())

@@ -91,6 +91,15 @@ public class HomeService {
       internalRoute = null;
       externalUrl = null;
     }
-    return new HomeBannerDTO(banner.getId(), banner.getImageUrl(), banner.getAltText(), internalRoute, externalUrl);
+    String title = trimToNull(banner.getTitle());
+    String subtitle = title == null ? null : trimToNull(banner.getSubtitle());
+    return new HomeBannerDTO(banner.getId(), banner.getImageUrl(), banner.getAltText(), internalRoute, externalUrl,
+            title, subtitle);
+  }
+
+  private static String trimToNull(String value) {
+    if (value == null) return null;
+    String trimmed = value.strip();
+    return trimmed.isEmpty() ? null : trimmed;
   }
 }

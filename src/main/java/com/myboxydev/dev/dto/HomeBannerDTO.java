@@ -27,5 +27,13 @@ public record HomeBannerDTO(
 
   @JsonProperty("external_url")
   @Schema(nullable = true, format = "uri", description = "Link https aberto no navegador do sistema")
-  String externalUrl
+  String externalUrl,
+
+  @JsonProperty("title")
+  @Schema(nullable = true, description = "Título sobre a imagem (até 60 caracteres)")
+  String title,
+
+  @JsonProperty("subtitle")
+  @Schema(nullable = true, description = "Subtítulo abaixo do título (até 80 caracteres); só vem com título")
+  String subtitle
 ) {}
