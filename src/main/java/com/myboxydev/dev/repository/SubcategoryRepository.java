@@ -12,11 +12,11 @@ public interface SubcategoryRepository extends JpaRepository<SubcategoryModel, U
     List<SubcategoryModel> findAllByOrderBySortOrderAsc();
 
     @Query("""
-            SELECT e.name FROM SubcategoryModel e
+            SELECT new com.myboxydev.dev.repository.NameIdSuggestion(e.id, e.name) FROM SubcategoryModel e
             WHERE function('f_unaccent' as String, LOWER(e.name)) LIKE function('f_unaccent' as String, LOWER(:contains)) ESCAPE '!'
-            GROUP BY e.name
+            GROUP BY e.id, e.name
             ORDER BY CASE WHEN function('f_unaccent' as String, LOWER(e.name)) LIKE function('f_unaccent' as String, LOWER(:prefix)) ESCAPE '!' THEN 0 ELSE 1 END,
                      function('f_unaccent' as String, LOWER(e.name))
             """)
-    List<String> findNameSuggestions(@Param("contains") String contains, @Param("prefix") String prefix, Limit limit);
+    List<NameIdSuggestion> findNameSuggestions(@Param("contains") String contains, @Param("prefix") String prefix, Limit limit);
 }

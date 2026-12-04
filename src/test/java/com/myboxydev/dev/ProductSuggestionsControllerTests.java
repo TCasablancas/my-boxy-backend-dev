@@ -18,6 +18,7 @@ import java.math.BigDecimal;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -35,12 +36,13 @@ class ProductSuggestionsControllerTests {
   private EntityManager em;
 
   private StoreModel store;
+  private CategoryModel decoracao;
   private SubcategoryModel vasos;
   private ProductModel vasoAzul;
 
   @BeforeEach
   void seed() {
-    CategoryModel decoracao = category("Decoração", "decoracao");
+    decoracao = category("Decoração", "decoracao");
     vasos = subcategory(decoracao, "Vasos", "vasos");
     store = new StoreModel();
     store.setName("Ateliê");
@@ -62,7 +64,7 @@ class ProductSuggestionsControllerTests {
   void prefixMatchesComeBeforeContainsWithoutDuplicates() throws Exception {
     mockMvc.perform(get("/api/products/suggestions").param("q", "VASO"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$", contains("Vaso azul", "vasos", "Kit vaso", "Mini vaso")));
+            .andExpect(jsonPath("$", contains("Vaso azul", "Vasos", "Kit vaso", "Mini vaso")));
   }
 
   @Test
@@ -104,7 +106,7 @@ class ProductSuggestionsControllerTests {
 
     mockMvc.perform(get("/api/products/suggestions").param("q", "vaso").param("limit", "2"))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$", contains("Vaso azul", "vasos")));
+            .andExpect(jsonPath("$", contains("Vaso azul", "Vasos")));
     mockMvc.perform(get("/api/products/suggestions").param("q", "peça"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(8))
@@ -160,6 +162,99 @@ class ProductSuggestionsControllerTests {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0]").value(org.hamcrest.Matchers.oneOf("Cerâmica", "Ceramica", "CERAMICA")));
+  }
+
+  @Test
+  void detailedSuggestionsReturnTypeAndIdBySource() throws Exception {
+    mockMvc.perform(get("/api/products/suggestions/detailed").param("q", "VASO"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(4))
+            .andExpect(jsonPath("$[0].label").value("Vaso azul"))
+            .andExpect(jsonPath("$[0].type").value("PRODUCT"))
+            .andExpect(jsonPath("$[0].id").value(nullValue()))
+            .andExpect(jsonPath("$[1].label").value("Vasos"))
+            .andExpect(jsonPath("$[1].type").value("SUBCATEGORY"))
+            .andExpect(jsonPath("$[1].id").value(vasos.getId().toString()))
+            .andExpect(jsonPath("$[2].label").value("Kit vaso"))
+            .andExpect(jsonPath("$[2].type").value("PRODUCT"))
+            .andExpect(jsonPath("$[3].label").value("Mini vaso"));
+    mockMvc.perform(get("/api/products/suggestions/detailed").param("q", "decoracao"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].label").value("Decoração"))
+            .andExpect(jsonPath("$[0].type").value("CATEGORY"))
+            .andExpect(jsonPath("$[0].id").value(decoracao.getId().toString()));
+  }
+
+  @Test
+  void detailedSuggestionsPreferCategoryAndSubcategoryOverProductWithSameText() throws Exception {
+    product("decoracao");
+    CategoryModel papelaria = category("Papelaria", "papelaria");
+    SubcategoryModel cadernos = subcategory(papelaria, "Cadernos", "cadernos");
+    category("CADERNOS", "cadernos-categoria");
+    product("cadernos");
+    em.flush();
+
+    mockMvc.perform(get("/api/products/suggestions/detailed").param("q", "decora"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].label").value("Decoração"))
+            .andExpect(jsonPath("$[0].type").value("CATEGORY"))
+            .andExpect(jsonPath("$[0].id").value(decoracao.getId().toString()));
+    mockMvc.perform(get("/api/products/suggestions/detailed").param("q", "cadern"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].label").value("Cadernos"))
+            .andExpect(jsonPath("$[0].type").value("SUBCATEGORY"))
+            .andExpect(jsonPath("$[0].id").value(cadernos.getId().toString()));
+    mockMvc.perform(get("/api/products/suggestions").param("q", "cadern"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$", contains("Cadernos")));
+  }
+
+  @Test
+  void detailedSuggestionsShortQueryReturnsEmptyList() throws Exception {
+    mockMvc.perform(get("/api/products/suggestions/detailed"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(0));
+    mockMvc.perform(get("/api/products/suggestions/detailed").param("q", " v "))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(0));
+  }
+
+  @Test
+  void detailedSuggestionsRespectLimitAndClampIt() throws Exception {
+    for (int i = 1; i <= 25; i++) {
+      product("Peça %02d".formatted(i));
+    }
+    em.flush();
+
+    mockMvc.perform(get("/api/products/suggestions/detailed").param("q", "vaso").param("limit", "2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[*].label", contains("Vaso azul", "Vasos")));
+    mockMvc.perform(get("/api/products/suggestions/detailed").param("q", "peca"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(8));
+    mockMvc.perform(get("/api/products/suggestions/detailed").param("q", "peca").param("limit", "500"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(20));
+    mockMvc.perform(get("/api/products/suggestions/detailed").param("q", "peca").param("limit", "0"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1));
+  }
+
+  @Test
+  void detailedSuggestionsArePublicAndDocumented() throws Exception {
+    mockMvc.perform(get("/api/products/suggestions/detailed").param("q", "vaso"))
+            .andExpect(status().isOk());
+    mockMvc.perform(get("/v3/api-docs"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.paths['/api/products/suggestions/detailed'].get.operationId")
+                    .value("listDetailedSuggestions"))
+            .andExpect(jsonPath("$.paths['/api/products/suggestions'].get.operationId").value("listSuggestions"))
+            .andExpect(jsonPath("$.components.schemas.SearchSuggestionDTO.properties.id.nullable").value(true))
+            .andExpect(jsonPath("$.components.schemas.SearchSuggestionDTO.properties.type.enum",
+                    containsInAnyOrder("PRODUCT", "SUBCATEGORY", "CATEGORY")));
   }
 
   @Test
