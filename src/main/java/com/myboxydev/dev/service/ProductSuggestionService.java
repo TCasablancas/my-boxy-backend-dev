@@ -1,5 +1,7 @@
 package com.myboxydev.dev.service;
 
+import com.myboxydev.dev.domain.enums.SearchSuggestionType;
+import com.myboxydev.dev.dto.SearchSuggestionDTO;
 import com.myboxydev.dev.repository.CategoryRepository;
 import com.myboxydev.dev.repository.ProductRepository;
 import com.myboxydev.dev.repository.SubcategoryRepository;
@@ -16,7 +18,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.regex.Pattern;
 
 @Service
@@ -35,6 +36,11 @@ public class ProductSuggestionService {
 
   @Transactional(readOnly = true)
   public List<String> suggest(String query, Integer limit) {
+    return suggestDetailed(query, limit).stream().map(SearchSuggestionDTO::label).toList();
+  }
+
+  @Transactional(readOnly = true)
+  public List<SearchSuggestionDTO> suggestDetailed(String query, Integer limit) {
     String term = query == null ? "" : query.trim().toLowerCase(PT_BR);
     if (term.length() < MIN_QUERY_LENGTH) {
       return List.of();
@@ -46,27 +52,39 @@ public class ProductSuggestionService {
     String prefix = escaped + "%";
     Limit dbLimit = Limit.of(safeLimit);
 
-    List<String> candidates = new ArrayList<>();
-    candidates.addAll(productRepository.findNameSuggestions(contains, prefix, dbLimit));
-    candidates.addAll(subcategoryRepository.findNameSuggestions(contains, prefix, dbLimit));
-    candidates.addAll(categoryRepository.findNameSuggestions(contains, prefix, dbLimit));
+    List<SearchSuggestionDTO> candidates = new ArrayList<>();
+    productRepository.findNameSuggestions(contains, prefix, dbLimit)
+            .forEach(name -> candidates.add(new SearchSuggestionDTO(name, SearchSuggestionType.PRODUCT, null)));
+    subcategoryRepository.findNameSuggestions(contains, prefix, dbLimit)
+            .forEach(row -> candidates.add(new SearchSuggestionDTO(row.name(), SearchSuggestionType.SUBCATEGORY, row.id())));
+    categoryRepository.findNameSuggestions(contains, prefix, dbLimit)
+            .forEach(row -> candidates.add(new SearchSuggestionDTO(row.name(), SearchSuggestionType.CATEGORY, row.id())));
 
     Collator collator = Collator.getInstance(PT_BR);
     collator.setStrength(Collator.PRIMARY);
     String plainTerm = normalize(term);
-    Comparator<String> order = Comparator
-            .<String, Boolean>comparing(name -> !normalize(name).startsWith(plainTerm))
-            .thenComparing(collator::compare);
+    Comparator<SearchSuggestionDTO> order = Comparator
+            .<SearchSuggestionDTO, Boolean>comparing(item -> !normalize(item.label()).startsWith(plainTerm))
+            .thenComparing(SearchSuggestionDTO::label, collator);
 
-    Map<String, String> unique = new LinkedHashMap<>();
+    Map<String, SearchSuggestionDTO> unique = new LinkedHashMap<>();
     candidates.stream()
-            .filter(Objects::nonNull)
-            .map(String::trim)
-            .filter(name -> !name.isEmpty())
+            .filter(item -> item.label() != null)
+            .map(item -> new SearchSuggestionDTO(item.label().trim(), item.type(), item.id()))
+            .filter(item -> !item.label().isEmpty())
             .sorted(order)
-            .forEach(name -> unique.putIfAbsent(normalize(name), name));
+            .forEach(item -> unique.merge(normalize(item.label()), item,
+                    (kept, incoming) -> priority(incoming.type()) < priority(kept.type()) ? incoming : kept));
 
-    return unique.values().stream().limit(safeLimit).toList();
+    return unique.values().stream().sorted(order).limit(safeLimit).toList();
+  }
+
+  private static int priority(SearchSuggestionType type) {
+    return switch (type) {
+      case SUBCATEGORY -> 0;
+      case CATEGORY -> 1;
+      case PRODUCT -> 2;
+    };
   }
 
   private static String normalize(String value) {

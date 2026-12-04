@@ -4,6 +4,7 @@ import com.myboxydev.dev.domain.enums.ProductMediaType;
 import com.myboxydev.dev.dto.ProductCardDTO;
 import com.myboxydev.dev.dto.ProductDTO;
 import com.myboxydev.dev.dto.ProductMediaDTO;
+import com.myboxydev.dev.dto.SearchSuggestionDTO;
 import com.myboxydev.dev.dto.StoreSimpleDTO;
 import com.myboxydev.dev.dto.SubcategoryDTO;
 import com.myboxydev.dev.model.ProductModel;
@@ -65,6 +66,18 @@ public class ProductController {
           @RequestParam(required = false) Integer limit
   ) {
     return ResponseEntity.ok(productSuggestionService.suggest(q, limit));
+  }
+
+  @Operation(operationId = "listDetailedSuggestions",
+          summary = "Sugestões da busca com tipo (produto, subcategoria ou categoria) e id")
+  @GetMapping("/suggestions/detailed")
+  public ResponseEntity<List<SearchSuggestionDTO>> listDetailedSuggestions(
+          @Parameter(description = "Texto digitado. Menos de 2 caracteres devolve lista vazia.")
+          @RequestParam(required = false) String q,
+          @Parameter(description = "Máximo de sugestões, de 1 a 20 (padrão 8).")
+          @RequestParam(required = false) Integer limit
+  ) {
+    return ResponseEntity.ok(productSuggestionService.suggestDetailed(q, limit));
   }
 
   // Página do Produto
