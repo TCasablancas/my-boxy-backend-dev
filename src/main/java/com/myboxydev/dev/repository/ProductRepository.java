@@ -59,4 +59,13 @@ public interface ProductRepository extends JpaRepository<ProductModel, UUID>, Jp
                                                   @Param("cursorAt") OffsetDateTime cursorAt,
                                                   @Param("cursorId") UUID cursorId,
                                                   Limit limit);
+
+    // Sugestões da busca: nomes distintos que contêm o termo, os que começam com ele primeiro.
+    @Query("""
+            SELECT e.name FROM ProductModel e
+            WHERE LOWER(e.name) LIKE :contains ESCAPE '!'
+            GROUP BY e.name
+            ORDER BY CASE WHEN LOWER(e.name) LIKE :prefix ESCAPE '!' THEN 0 ELSE 1 END, LOWER(e.name)
+            """)
+    List<String> findNameSuggestions(@Param("contains") String contains, @Param("prefix") String prefix, Limit limit);
 }
