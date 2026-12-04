@@ -37,6 +37,12 @@ public class HomeBannerEntity {
   @Column(name = "external_url", length = 2048)
   private String externalUrl;
 
+  @Column(name = "title", length = 60)
+  private String title;
+
+  @Column(name = "subtitle", length = 80)
+  private String subtitle;
+
   @Column(name = "is_active", nullable = false)
   @Builder.Default
   private Boolean isActive = false;

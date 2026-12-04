@@ -50,6 +50,8 @@ class OpenApiDocsTests {
             .andExpect(jsonPath("$.paths['/api/v1/me/home-header'].get.operationId").value("getMyHomeHeader"))
             .andExpect(jsonPath("$.paths['/api/v1/me/home-header'].get.security[0].bearerAuth").exists())
             .andExpect(jsonPath("$.components.schemas.HomeBannerDTO.properties.image_url").exists())
+            .andExpect(jsonPath("$.components.schemas.HomeBannerDTO.properties.title").exists())
+            .andExpect(jsonPath("$.components.schemas.HomeBannerDTO.properties.subtitle").exists())
             .andExpect(jsonPath("$.components.schemas.HomeHeaderDTO.properties.display_name").exists())
             .andExpect(jsonPath("$.components.schemas.ProductDTO.properties.isFavorite").exists())
             .andExpect(jsonPath("$.components.schemas.ProductDTO.properties.inStock").exists())

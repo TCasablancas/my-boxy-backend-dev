@@ -13,6 +13,7 @@ Agentes: atualizem este arquivo ao terminar uma tarefa.
   - `address` é opcional no signup: sem ele, só o perfil é criado (o endereço fica para o primeiro checkout).
 - **Home (ADR-0002):** `GET /api/home/banners` (público; até 8 banners no ar, ordem `sort_order`, `Cache-Control: public, max-age=300`, ETag/304; link inválido sai nulo) e `GET /api/v1/me/home-header` (JWT; só `display_name`, `alias` e `location{city,state}` do endereço principal; 404 sem perfil).
   - Tabela `public.home_banners` + bucket `home-banners`: migration em `supabase/migrations/20261015120000_home_banners.sql` (aplicar à mão); seed só de dev em `supabase/seed/home_banners_dev.sql`.
+  - Título e subtítulo opcionais (ADR-0007): `title` e `subtitle` (nullable) no `GET /api/home/banners`; vazio/só espaços sai `null` e `subtitle` só vem com `title`. Migration `supabase/migrations/20261204150000_home_banners_title_subtitle.sql` precisa ser aplicada antes do deploy (sem as colunas a query do Hibernate quebra).
   - Renovação de sessão: `POST /api/auth/refresh` `{refresh_token}` → 200 no formato do login (o Supabase gira o refresh token; o app guarda o novo); token inválido, usado ou expirado → 401.
   - Reenvio do link de confirmação: `POST /api/auth/signup/resend-confirmation` `{email}` → sempre 202 (não revela se a conta existe), 429 com `Retry-After` quando o Supabase limita.
   - Login: e-mail não confirmado → 403 (não mais 401); conta do Auth sem perfil → 409 `email` pedindo para refazer o cadastro (antes tentava criar perfil sem CPF e dava 500); 429 repassado.
